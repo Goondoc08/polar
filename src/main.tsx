@@ -4,6 +4,9 @@ import '@fontsource/limelight';
 import './styles/base.css';
 import './styles/screens.css';
 import { App } from './App';
+import { trackVisibleHeight } from './viewportHeight';
+
+trackVisibleHeight();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

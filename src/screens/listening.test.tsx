@@ -237,7 +237,7 @@ describe('reading passage sheet', () => {
     const css = await readSessionCss();
     expect(css.match(/\.xr__open \{[^}]*\}/)![0]).toMatch(/min-height: var\(--tap\)/);
     const prompt = css.match(/\.xr__prompt \{[^}]*\}/)![0];
-    expect(prompt).toContain('height: clamp(180px, 31dvh, 300px);');
+    expect(prompt).toContain('height: clamp(110px, calc(var(--vvh, 100dvh) * 0.31), 300px);');
     const key = css.match(/\.accent-row__key \{[^}]*\}/)![0];
     expect(key).toMatch(/min-width: 0;/);
     expect(key).toMatch(/flex: 1 1 0;/);

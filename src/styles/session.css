@@ -38,8 +38,8 @@
   flex: none;
   min-height: 0;
   height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
+  height: var(--vvh, 100dvh);
+  overflow: hidden auto;
 }
 
 .xr {
@@ -81,8 +81,8 @@
    a reading passage scrolls on its own, keeps its question in view, and opens whole in a sheet. */
 .xr__prompt {
   flex: none;
-  height: clamp(180px, 31vh, 300px);
-  height: clamp(180px, 31dvh, 300px);
+  height: clamp(110px, 31vh, 300px);
+  height: clamp(110px, calc(var(--vvh, 100dvh) * 0.31), 300px);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -229,7 +229,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  min-height: 176px;
+  min-height: 164px;
 }
 
 .xr__pane {
@@ -244,9 +244,10 @@
   gap: var(--space-2);
 }
 
+/* Three lines: enough for a sentence, short enough to leave the prompt in view above the keyboard. */
 .xr__field {
-  flex: 1;
-  min-height: 88px;
+  flex: none;
+  height: 84px;
 }
 
 .xr__error {
