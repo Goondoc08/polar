@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { LlmError } from '../api/types';
-import { speakFrench } from '../audio/speak';
+import { isSpeechAvailable, speakFrench, stopSpeaking } from '../audio/speak';
+import { DICTATION_SLOW_RATE } from '../domain/constants';
+import { SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
 import { AccentRow } from './AccentRow';
 import { SpeakButton } from './SpeakButton';
@@ -57,29 +59,79 @@ function VerdictGlyph({ verdict }: { verdict: Attempt['verdict'] }) {
   );
 }
 
-/** What the learner is asked. Later phases add dictation and reading as their own branches. */
-function PromptBody({ card }: { card: Card }) {
+function PlayIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" strokeLinejoin="round" />
+      <path d="M15.5 9a4 4 0 0 1 0 6" strokeLinecap="round" />
+      <path d="M18 6.5a7.5 7.5 0 0 1 0 11" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** What the learner is asked. One branch per exercise kind; all sit in the same fixed-height box. */
+function PromptBody({ card, voice }: { card: Card; voice: string }) {
   switch (card.shape) {
-    case 'translate':
+    case 'dictation': {
+      // The sentence stays hidden until grading, unless there is no voice to hear it with.
+      const canSpeak = isSpeechAvailable();
       return (
-        <>
-          <p className="label xr__shape">Translate</p>
-          <p className="xr__prompt-text">{card.prompt}</p>
-        </>
+        <div className="xr__prompt-body">
+          <p className="label xr__shape">{SHAPE_LABEL.dictation}</p>
+          {canSpeak ? (
+            <>
+              <div className="xr__listen">
+                <button
+                  type="button"
+                  className="xr__play"
+                  aria-label="Play the sentence"
+                  onClick={() => void speakFrench(card.reference, { voice })}
+                >
+                  <PlayIcon size={32} />
+                </button>
+                <button
+                  type="button"
+                  className="btn xr__slow"
+                  aria-label="Play the sentence slowly"
+                  onClick={() => void speakFrench(card.reference, { voice, rate: DICTATION_SLOW_RATE })}
+                >
+                  Slow
+                </button>
+              </div>
+              <p className="xr__prompt-text">{card.prompt}</p>
+            </>
+          ) : (
+            <>
+              <p className="small muted">No French voice on this device. Read it, then type it from memory.</p>
+              <p lang="fr" className="xr__prompt-text">
+                {card.reference}
+              </p>
+            </>
+          )}
+        </div>
       );
-    case 'situation':
+    }
+    case 'reading':
       return (
-        <>
-          <p className="label xr__shape">Situation</p>
-          <p className="xr__prompt-text">{card.prompt}</p>
-        </>
+        <div className="xr__reading">
+          <div className="xr__reading-head">
+            <p className="label xr__shape">{SHAPE_LABEL.reading}</p>
+            <SpeakButton text={card.passage ?? ''} voice={voice} label="Read the passage aloud" />
+          </div>
+          <div className="xr__passage-wrap">
+            <div className="xr__passage" lang="fr" tabIndex={0} role="region" aria-label="Passage">
+              {card.passage}
+            </div>
+          </div>
+          <p className="xr__question">{card.prompt}</p>
+        </div>
       );
     default:
       return (
-        <>
-          <p className="label xr__shape">Exercise</p>
+        <div className="xr__prompt-body">
+          <p className="label xr__shape">{SHAPE_LABEL[card.shape]}</p>
           <p className="xr__prompt-text">{card.prompt}</p>
-        </>
+        </div>
       );
   }
 }
@@ -123,11 +175,27 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
     if (card && phase === 'answering') textRef.current?.focus();
   }, [card, phase]);
 
-  // Feedback up: focus Next, and read the corrected French aloud once.
+  // A dictation card plays once as it appears (the learner's tap on Next or Start allows it),
+  // and any speech stops when the card changes or the runner closes.
+  const cardId = card?.id;
+  const cardShape = card?.shape;
+  const cardReference = card?.reference;
+  useEffect(() => {
+    if (!cardId) return;
+    if (cardShape === 'dictation' && isSpeechAvailable() && cardReference) {
+      void speakFrench(cardReference, { voice });
+    }
+    return () => stopSpeaking();
+    // The voice is read when the card appears; changing it mid-card must not replay.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId]);
+
+  // Feedback up: focus Next, and read the corrected French aloud once. Dictation already played
+  // the sentence and reading answers are English, so only production cards are read here.
   useEffect(() => {
     if (phase !== 'feedback' || !result) return;
     actionRef.current?.focus();
-    if (result.verdict !== 'pending' && result.corrected.trim()) {
+    if (card && (card.shape === 'translate' || card.shape === 'situation') && result.verdict !== 'pending' && result.corrected.trim()) {
       void speakFrench(result.corrected, { voice });
     }
     // Once per result.
@@ -199,6 +267,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   if (!card) return null;
 
   const feedbackShown = phase === 'feedback' && result !== null;
+  const isReading = card.shape === 'reading';
   const actionLabel =
     phase === 'grading' ? 'Checking…' : phase === 'feedback' ? (isLast ? 'Finish' : 'Next') : 'Submit';
   const actionDisabled =
@@ -226,7 +295,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       </div>
 
       <section className="paper xr__prompt" aria-label="Prompt" key={card.id}>
-        <PromptBody card={card} />
+        <PromptBody card={card} voice={voice} />
       </section>
 
       {/* One grid cell holds both the answer and the feedback, stacked. Only visibility changes
@@ -236,14 +305,16 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
           <textarea
             ref={textRef}
             className="textarea xr__field"
-            lang="fr"
+            lang={isReading ? 'en' : 'fr'}
             autoCapitalize="sentences"
             autoCorrect="on"
             spellCheck={false}
             rows={3}
             enterKeyHint="send"
-            aria-label="Your French"
-            placeholder="Type or dictate in French"
+            aria-label={isReading ? 'Your answer' : 'Your French'}
+            placeholder={
+              isReading ? 'Answer in English or French' : card.shape === 'dictation' ? 'Type what you hear' : 'Type or dictate in French'
+            }
             value={answer}
             readOnly={phase === 'grading'}
             onChange={(e) => setAnswer(e.target.value)}
@@ -280,7 +351,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
               </p>
               <div>
                 <p className="label">Your answer</p>
-                <p lang="fr" className="xr__yours">{result.answer}</p>
+                <p lang={isReading ? undefined : 'fr'} className="xr__yours">{result.answer}</p>
               </div>
               {result.verdict === 'pending' ? (
                 <p>
@@ -291,12 +362,16 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
               ) : (
                 <>
                   <div>
-                    <p className="label">Correct version</p>
+                    <p className="label">
+                      {card.shape === 'dictation' ? 'What was said' : isReading ? 'Expected answer' : 'Correct version'}
+                    </p>
                     <div className="row xr__corrected-row">
-                      <p lang="fr" className="xr__corrected" data-testid="corrected">
+                      <p lang={isReading ? 'en' : 'fr'} className="xr__corrected" data-testid="corrected">
                         {result.corrected}
                       </p>
-                      <SpeakButton text={result.corrected} voice={voice} label="Play the correct version" />
+                      {!isReading && (
+                        <SpeakButton text={result.corrected} voice={voice} label="Play the correct version" />
+                      )}
                     </div>
                   </div>
                   {result.errorTags.length > 0 && (

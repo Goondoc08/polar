@@ -40,8 +40,8 @@ export interface SkillMapSeed {
 /**
  * Exercise shapes.
  * translate / situation: production (English or a situation in, French out).
- * dictation: hear French, type it (phase 3).
- * reading: short French passage plus a question (phase 3).
+ * dictation: hear French, type it.
+ * reading: short French passage plus an English question.
  */
 export type ExerciseShape = 'translate' | 'situation' | 'dictation' | 'reading';
 

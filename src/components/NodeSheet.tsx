@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { getLlmClient, LlmError } from '../api';
 import { abandonSession, startLessonSession } from '../services/session';
+import { isSpeechAvailable } from '../audio/speak';
 import { setManualMastery } from '../services/placement';
 import type { NodeView } from '../domain/strength';
 import { useSnapshot } from '../hooks/useSnapshot';
@@ -48,6 +49,7 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
       await startLessonSession(db, getLlmClient(snapshot.settings), {
         now: Date.now(),
         preferredNodeId: node.id,
+        speechAvailable: isSpeechAvailable(),
       });
       navigate('/session');
     } catch (e) {

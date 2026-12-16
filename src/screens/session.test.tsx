@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { getLlmClient, setLlmClientOverride } from '../api';
 import { App } from '../App';
+import { isSpeechAvailable } from '../audio/speak';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { db, TABLE_NAMES } from '../db/db';
 import { ensureSeeded, getSettings, updateSettings } from '../db/seed';
@@ -41,15 +42,18 @@ function renderApp(path: string) {
 
 async function newLesson() {
   const llm = getLlmClient(await getSettings(db));
-  const session = await startLessonSession(db, llm, { now: Date.now() });
+  const session = await startLessonSession(db, llm, { now: Date.now(), speechAvailable: isSpeechAvailable() });
   const cards = await getSessionCards(db, session);
   return { session, cards, llm };
 }
 
+/** The answer field: "Your French", or "Your answer" on a reading card. */
+const ANSWER_FIELD = /^Your (French|answer)$/;
+
 const actionButton = () => screen.getByRole('button', { name: /^(Submit|Checking…|Next|Finish)$/ });
 
 async function answerCurrent(user: ReturnType<typeof userEvent.setup>, text: string) {
-  const field = await screen.findByLabelText('Your French');
+  const field = await screen.findByLabelText(ANSWER_FIELD);
   await user.click(field);
   await user.paste(text);
   await user.click(actionButton());
@@ -146,7 +150,7 @@ describe('layout stability contract', () => {
     const { cards } = await newLesson();
     renderApp('/session');
 
-    const field = await screen.findByLabelText('Your French');
+    const field = await screen.findByLabelText(ANSWER_FIELD);
     const stage = field.closest('.xr__stage') as HTMLElement;
     const prompt = screen.getByRole('region', { name: 'Prompt' });
     const action = actionButton();
@@ -162,7 +166,7 @@ describe('layout stability contract', () => {
     await screen.findByTestId('corrected');
 
     expect(stage).toHaveAttribute('data-phase', 'feedback');
-    expect(screen.getByLabelText('Your French')).toBe(field);
+    expect(screen.getByLabelText(ANSWER_FIELD)).toBe(field);
     expect(field.closest('.xr__stage')).toBe(stage);
     expect(screen.getByRole('region', { name: 'Prompt' })).toBe(prompt);
     expect(actionButton()).toBe(action);

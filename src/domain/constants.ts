@@ -96,12 +96,22 @@ export const PARCEL_WEIGHTS: Record<Rarity, number> = {
 /** Streak ward recharges after this many met cycles. */
 export const STREAK_WARD_RECHARGE = 3;
 
-/** Phase 3: how a session's new items are split by kind when all three are in play. */
+/** Phase 3: how a session's new items are split between production, listening and reading. */
 export const SESSION_MIX = {
-  /** Of every session, about this many items are dictation and reading (when enabled). */
+  /** New dictation items per session once there are enough new items for every kind. */
   dictation: 1,
+  /** New reading items per session once there are enough new items for every kind. */
   reading: 1,
+  /** With at least this many new items, a session gets both a dictation and a reading item. */
+  bothFrom: 3,
+  /** With exactly this many, one slot goes to whichever of dictation/reading the deck has fewer of. */
+  alternateAt: 2,
+  /** With at least this many production items, the last one is a situation exercise (grammar and vocabulary nodes). */
+  situationFrom: 3,
 } as const;
+
+/** Dictation: the speech rate of the "Slow" button (1 is normal). */
+export const DICTATION_SLOW_RATE = 0.7;
 
 /** Phase 4: learner turns in a role-play conversation. */
 export const CONVERSATION_TURNS = 5;

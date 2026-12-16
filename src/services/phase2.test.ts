@@ -4,7 +4,7 @@ import { REWARDS } from '../domain/constants';
 import { cycleRange } from '../domain/cycle';
 import { shopStock } from '../domain/shop';
 import { traitForExercise } from '../domain/traits';
-import type { CatalogItem, GearSlot, Perk } from '../domain/types';
+import type { CatalogItem, GearSlot, Perk, TraitId } from '../domain/types';
 import { itemCatalog } from '../seed';
 import { updateSettings } from '../db/seed';
 import { createFakeLlm } from '../test/fakeLlm';
@@ -187,19 +187,27 @@ describe('perks in sessions (hand-built catalog)', () => {
     expect(await count(db2, 'clean_sweep')).toBe(0);
   });
 
-  const trait = (id: string, slot: GearSlot, trait: 'logic' | 'charm', currency: 'xp' | 'francs', percent: number): CatalogItem => ({
+  const trait = (id: string, slot: GearSlot, trait: TraitId, currency: 'xp' | 'francs', percent: number): CatalogItem => ({
     id, name: id, slot, rarity: 'common', rankRequired: 1, price: 1, perk: { kind: 'trait', trait, currency, percent } as Perk, description: '', svg: 'x',
   });
   const both = (currency: 'xp' | 'francs', percent: number) => [
     trait('t-logic', 'hat', 'logic', currency, percent),
     trait('t-charm', 'coat', 'charm', currency, percent),
+    // Sessions now mix in dictation (Ear) and reading (Insight), so those answers pay too.
+    trait('t-ear', 'weapon', 'ear', currency, percent),
+    trait('t-insight', 'tool', 'insight', currency, percent),
   ];
+  const ownAll = async (db: Db) => {
+    await own(db, 't-logic', 'hat');
+    await own(db, 't-charm', 'coat');
+    await own(db, 't-ear', 'weapon');
+    await own(db, 't-insight', 'tool');
+  };
 
   it('+10% XP over six correct answers pays exactly +6 XP, in one row, however often it settles', async () => {
     const db = await makeDb();
     const cat = both('xp', 10);
-    await own(db, 't-logic', 'hat');
-    await own(db, 't-charm', 'coat');
+    await ownAll(db);
     const s = await runSession(db, T0, { node: 'g1', catalog: cat });
     for (let i = 0; i < 3; i++) await settleSession(db, s.id, T0, cat);
     const sum = await getSessionSummary(db, s.id);
@@ -211,15 +219,13 @@ describe('perks in sessions (hand-built catalog)', () => {
 
   it('+10% francs over six correct answers pays nothing; +20% over ten pays 2', async () => {
     const db = await makeDb();
-    await own(db, 't-logic', 'hat');
-    await own(db, 't-charm', 'coat');
+    await ownAll(db);
     const small = await runSession(db, T0, { node: 'g1', catalog: both('francs', 10) });
     expect((await getSessionSummary(db, small.id)).perkBonusFrancs).toBe(0);
     expect(await count(db, 'perk_bonus')).toBe(0);
 
     const db2 = await makeDb();
-    await own(db2, 't-logic', 'hat');
-    await own(db2, 't-charm', 'coat');
+    await ownAll(db2);
     await updateSettings(db2, { sessionLength: 10 });
     const big = await runSession(db2, T0, { node: 'g1', catalog: both('francs', 20) });
     const sum = await getSessionSummary(db2, big.id);

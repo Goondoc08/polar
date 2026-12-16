@@ -42,7 +42,8 @@ describe('lesson session', () => {
     expect(session.cardIds).toHaveLength(6);
     expect(session.nodeId).toBe('g1');
     const cards = await getSessionCards(db, session);
-    expect(cards.map((c) => c.shape)).toEqual(['translate', 'translate', 'translate', 'translate', 'translate', 'situation']);
+    // Four production cards, one dictation and one reading, interleaved (never dictation first).
+    expect(cards.map((c) => c.shape)).toEqual(['translate', 'reading', 'translate', 'dictation', 'translate', 'situation']);
 
     // 3 correct, 1 minor, 2 wrong
     const verdicts = ['', '', '', '~', 'x', 'y'];
@@ -105,7 +106,8 @@ describe('lesson session', () => {
   it('queues answers offline, then grades them on reconnect', async () => {
     const db = await makeDb();
     const llm = createFakeLlm();
-    const session = await startLessonSession(db, llm, { now: T0 });
+    // Dictation is graded on the device, so it never queues; leave it out to test the queue.
+    const session = await startLessonSession(db, llm, { now: T0, speechAvailable: false });
     llm.failWith('offline');
     const attempts = await answerAll(db, llm, session.id, (ref, i) => (i === 0 ? 'wrong' : ref));
     expect(attempts.every((a) => a.verdict === 'pending')).toBe(true);
@@ -174,7 +176,7 @@ describe('lesson session', () => {
         return [{ shape: 'dictation' as const, prompt: 'stray', reference: 'stray' }, ...good];
       },
     });
-    const s = await startLessonSession(db, llm, { now: T0 });
+    const s = await startLessonSession(db, llm, { now: T0, speechAvailable: false });
     const cards = await getSessionCards(db, s);
     expect(cards.every((c) => c.shape !== 'dictation')).toBe(true);
     expect(cards.length).toBeGreaterThan(0);
@@ -184,7 +186,7 @@ describe('lesson session', () => {
   it('treats a reply with no requested shape as bad_output', async () => {
     const db = await makeDb();
     const llm = createFakeLlm({ generated: () => [{ shape: 'dictation', prompt: 'x', reference: 'x' }] });
-    await expect(startLessonSession(db, llm, { now: T0 })).rejects.toMatchObject({ kind: 'bad_output' });
+    await expect(startLessonSession(db, llm, { now: T0, speechAvailable: false })).rejects.toMatchObject({ kind: 'bad_output' });
     expect(await db.sessions.count()).toBe(0);
   });
 

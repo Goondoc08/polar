@@ -75,12 +75,22 @@
   text-align: right;
 }
 
-/* Capped, so a long prompt scrolls itself and never pushes the stage or the button. */
+/* One definite height for every kind of prompt (translate, dictation, reading), so the stage and
+   the action button sit in the same place on every card. Content that does not fit scrolls
+   inside the box; a reading passage scrolls on its own and keeps its question in view. */
 .xr__prompt {
-  flex: 0 1 auto;
+  flex: none;
+  height: clamp(200px, 38vh, 320px);
+  height: clamp(200px, 38dvh, 320px);
+  display: flex;
+  flex-direction: column;
   min-height: 0;
-  max-height: 34vh;
-  max-height: 34dvh;
+  overflow: hidden;
+}
+
+.xr__prompt-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -92,6 +102,100 @@
 
 .xr__prompt-text {
   font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Dictation: a large play button, a smaller Slow button, then the fixed instruction. */
+.xr__listen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.xr__play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  min-width: 56px;
+  min-height: 56px;
+  background: var(--absinthe);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.xr__play:active {
+  background: var(--absinthe-dim);
+}
+
+.xr__slow {
+  min-width: 88px;
+}
+
+/* Reading: head row, a passage that scrolls inside its own box, then the question. */
+.xr__reading {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.xr__reading-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* The play button is 48px tall; pull it into the paper's padding so the row stays slim. */
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+}
+
+.xr__reading-head .speak-btn {
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.xr__passage-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  border: 1px solid var(--cream-3);
+  border-radius: var(--radius);
+}
+
+/* A fade at the foot says there is more to scroll. */
+.xr__passage-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  background: linear-gradient(to bottom, rgba(239, 230, 210, 0), var(--cream));
+  pointer-events: none;
+}
+
+.xr__passage {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-3) var(--space-4);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.xr__question {
+  flex: none;
+  max-height: 4.2em;
+  overflow-y: auto;
+  font-size: 16px;
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -226,4 +330,21 @@
   flex-direction: column;
   justify-content: center;
   gap: var(--space-4);
+}
+
+.sum-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sum-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sum-item__text {
+  overflow-wrap: anywhere;
 }

@@ -2,7 +2,7 @@ import { gradeDictation } from '../api/textMatch';
 import { LlmError } from '../api/types';
 import type { GeneratedExercise, GradeResult, LlmClient, NodeBrief } from '../api/types';
 import type { PolarDb } from '../db/db';
-import { RANK_TITLES, RECENT_ATTEMPTS_FOR_TAGS, REWARDS, TOP_ERROR_TAGS_IN_PROMPT } from '../domain/constants';
+import { RANK_TITLES, RECENT_ATTEMPTS_FOR_TAGS, REWARDS, SESSION_MIX, TOP_ERROR_TAGS_IN_PROMPT } from '../domain/constants';
 import { newFsrsState, reviewCard } from '../domain/fsrs';
 import { pickSession, topErrorTags } from '../domain/picker';
 import { answerReward } from '../domain/progression';
@@ -44,11 +44,62 @@ function briefOf(node: SkillNode): NodeBrief {
   };
 }
 
-function shapePlan(node: SkillNode, newCount: number): ExerciseShape[] {
-  if (node.type === 'situation') return Array<ExerciseShape>(newCount).fill('situation');
-  const plan = Array<ExerciseShape>(newCount).fill('translate');
-  if (newCount >= 3) plan[newCount - 1] = 'situation';
-  return plan;
+/**
+ * The kinds of a lesson's new cards. With enough new cards: one dictation, one reading, the rest
+ * production. With exactly two: one production plus one dictation or reading, whichever the deck
+ * has fewer of (a tie goes to dictation), so they alternate. One new card is production.
+ * Without a French voice dictation is never planned: its slot goes to production, except in the
+ * two-card case, where reading takes it so reading still turns up.
+ */
+export function shapePlan(
+  node: SkillNode,
+  newCount: number,
+  deck: { dictation: number; reading: number } = { dictation: 0, reading: 0 },
+  speechAvailable = true,
+): ExerciseShape[] {
+  const listening: ExerciseShape[] = [];
+  if (newCount >= SESSION_MIX.bothFrom) {
+    if (speechAvailable) listening.push(...Array<ExerciseShape>(SESSION_MIX.dictation).fill('dictation'));
+    listening.push(...Array<ExerciseShape>(SESSION_MIX.reading).fill('reading'));
+  } else if (newCount === SESSION_MIX.alternateAt) {
+    listening.push(speechAvailable && deck.dictation <= deck.reading ? 'dictation' : 'reading');
+  }
+  const productionCount = Math.max(0, newCount - listening.length);
+  const production: ExerciseShape[] =
+    node.type === 'situation'
+      ? Array<ExerciseShape>(productionCount).fill('situation')
+      : Array<ExerciseShape>(productionCount).fill('translate');
+  if (node.type !== 'situation' && productionCount >= SESSION_MIX.situationFrom) {
+    production[productionCount - 1] = 'situation';
+  }
+  return [...production, ...listening];
+}
+
+type Kind = 'production' | 'listening' | 'reading';
+const kindOf = (shape: ExerciseShape): Kind =>
+  shape === 'dictation' ? 'listening' : shape === 'reading' ? 'reading' : 'production';
+
+/**
+ * Orders a session so the kinds alternate where they can. Each step takes from the kind with the
+ * most cards left that differs from the last one (ties: production, reading, listening), and the
+ * first card is never a dictation unless nothing else is on offer. Order within a kind is kept.
+ */
+export function interleaveByKind(cards: Card[]): Card[] {
+  const order: Kind[] = ['production', 'reading', 'listening'];
+  const queues = new Map<Kind, Card[]>(order.map((k) => [k, []]));
+  for (const c of cards) queues.get(kindOf(c.shape))!.push(c);
+  const out: Card[] = [];
+  let last: Kind | null = null;
+  while (out.length < cards.length) {
+    const left = order.filter((k) => queues.get(k)!.length > 0);
+    let pool = left.filter((k) => k !== last);
+    if (last === null && pool.length > 1) pool = pool.filter((k) => k !== 'listening');
+    if (pool.length === 0) pool = left;
+    const kind = pool.reduce((best, k) => (queues.get(k)!.length > queues.get(best)!.length ? k : best));
+    out.push(queues.get(kind)!.shift()!);
+    last = kind;
+  }
+  return out;
 }
 
 function countShapes(plan: ExerciseShape[]): Partial<Record<ExerciseShape, number>> {
@@ -108,7 +159,13 @@ async function findUnfinishedLesson(db: PolarDb): Promise<Session | null> {
 export async function startLessonSession(
   db: PolarDb,
   llm: LlmClient,
-  opts: { now: number; preferredNodeId?: string | null; focusTag?: ErrorTag | null },
+  opts: {
+    now: number;
+    preferredNodeId?: string | null;
+    focusTag?: ErrorTag | null;
+    /** False on a device with no speech synthesis: no new dictation is planned. Default true. */
+    speechAvailable?: boolean;
+  },
 ): Promise<Session> {
   const existing = await findUnfinishedLesson(db);
   if (existing) return existing;
@@ -147,7 +204,11 @@ export async function startLessonSession(
     return reviewsOnly();
   }
 
-  const plan = shapePlan(node, pick.newCount);
+  const deck = {
+    dictation: snap.cards.filter((c) => c.shape === 'dictation').length,
+    reading: snap.cards.filter((c) => c.shape === 'reading').length,
+  };
+  const plan = shapePlan(node, pick.newCount, deck, opts.speechAvailable ?? true);
 
   // Reuse this node's never-answered cards (cached from a session that was abandoned).
   const answeredSessionIds = new Set(snap.attempts.map((a) => a.sessionId));
@@ -194,7 +255,9 @@ export async function startLessonSession(
   }
 
   const newCards = generated.map((ex, i) => makeCard(node.id, ex, now, i));
-  const cardIds = [...pick.reviewCardIds, ...reused.map((c) => c.id), ...newCards.map((c) => c.id)];
+  const byId = new Map(snap.cards.map((c) => [c.id, c]));
+  const reviewCards = pick.reviewCardIds.map((id) => byId.get(id)).filter((c): c is Card => !!c);
+  const cardIds = interleaveByKind([...reviewCards, ...reused, ...newCards]).map((c) => c.id);
   const session = newSession(now, cardIds, node.id, focusTag);
 
   return db.transaction('rw', db.cards, db.sessions, async () => {
