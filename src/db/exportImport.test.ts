@@ -127,6 +127,7 @@ describe('export / import', () => {
       ['reward amount', (f) => (f.tables.rewards[0].amount = '5'), /"rewards".*"amount"/],
       ['reward currency', (f) => delete f.tables.rewards[0].currency, /"rewards".*"currency"/],
       ['inventory itemId', (f) => delete f.tables.inventory[0].itemId, /"inventory".*"itemId"/],
+      ['inventory equippedSlot', (f) => (f.tables.inventory[0].equippedSlot = 'head'), /"inventory".*"equippedSlot"/],
     ];
     for (const [label, mutate, re] of cases) {
       expect(() => parseExport(bad(mutate)), label).toThrow(re);

@@ -113,6 +113,6 @@ export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> 
     equipped,
     ownedItemIds: new Set(raw.inventory.map((r) => r.itemId)),
     closedCases: closedCases(raw.nodes, raw.rewards),
-    shop: shopStock(catalog, cycle.index, rank.rank),
+    shop: shopStock(catalog, cycle.index),
   };
 }

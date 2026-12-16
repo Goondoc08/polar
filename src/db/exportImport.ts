@@ -1,4 +1,5 @@
 import { defaultSettings } from '../domain/constants';
+import { GEAR_SLOTS } from '../domain/types';
 import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
 import { SCHEMA_VERSION, TABLE_NAMES, type PolarDb } from './db';
 
@@ -63,7 +64,7 @@ const ROW_CHECKS: Partial<Record<(typeof TABLE_NAMES)[number], Check>> = {
   sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray }),
   attempts: fields({ nodeId: isStr, sessionId: isStr, verdict: isStr, errorTags: Array.isArray }),
   rewards: fields({ currency: isStr, amount: isNum }),
-  inventory: fields({ itemId: isStr }),
+  inventory: fields({ itemId: isStr, equippedSlot: (v) => v === null || (GEAR_SLOTS as readonly unknown[]).includes(v) }),
 };
 
 export function parseExport(data: unknown): ExportFile {

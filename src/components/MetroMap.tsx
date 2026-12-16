@@ -53,8 +53,15 @@ export interface StationPos {
   col: number;
 }
 
+export type TitleAnchor = 'start' | 'middle' | 'end';
+
 export interface StationsLayout {
   positions: StationPos[];
+  /**
+   * Where each station's title sits. At the two stations of a U-turn it is tucked to the inside of
+   * the turn ('end' on a right-hand turn, 'start' on a left-hand one) so the track never crosses it.
+   */
+  anchors: TitleAnchor[];
   rows: number;
   /** Height of the track block, from the top of the first row to the bottom of the last. */
   height: number;
@@ -78,7 +85,37 @@ export function layoutStations(count: number, width = MAP_WIDTH, cols = COLUMNS)
     positions.push({ x: xOf(visual), y: row * ROW_PITCH + STATION_Y, row, col: visual });
   }
   const rows = Math.ceil(count / cols);
-  return { positions, rows, height: rows * ROW_PITCH, bulge: Math.min(BULGE, margin - 2) };
+  const anchors = positions.map((p, i): TitleAnchor => {
+    if (cols < 2) return 'middle';
+    const rightHand = (r: number) => r % 2 === 0; // the turn after row r
+    if (i % cols === cols - 1 && i + 1 < count) return rightHand(p.row) ? 'end' : 'start';
+    if (i % cols === 0 && p.row > 0) return rightHand(p.row - 1) ? 'end' : 'start';
+    return 'middle';
+  });
+  return { positions, anchors, rows, height: rows * ROW_PITCH, bulge: Math.min(BULGE, margin - 2) };
+}
+
+/** Points along the track, every `step` px, following the same geometry as `trackPath`. */
+export function sampleTrack(layout: StationsLayout, offsetY = 0, step = 2): Array<{ x: number; y: number }> {
+  const { positions, bulge } = layout;
+  const out: Array<{ x: number; y: number }> = [];
+  for (let i = 1; i < positions.length; i++) {
+    const a = positions[i - 1];
+    const b = positions[i];
+    if (a.row === b.row) {
+      const n = Math.max(1, Math.ceil(Math.abs(b.x - a.x) / step));
+      for (let k = 0; k <= n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + offsetY });
+    } else {
+      const dir = a.row % 2 === 0 ? 1 : -1;
+      const ry = ROW_PITCH / 2;
+      const n = Math.ceil((Math.PI * ry) / step);
+      for (let k = 0; k <= n; k++) {
+        const t = (Math.PI * k) / n;
+        out.push({ x: a.x + dir * bulge * Math.sin(t), y: a.y + offsetY + ry - ry * Math.cos(t) });
+      }
+    }
+  }
+  return out;
 }
 
 /** Track path through the stations, with a rounded U-turn at the end of each full row. */
@@ -132,6 +169,14 @@ export function wrapText(text: string, maxChars: number, maxLines: number): stri
 }
 
 const TITLE_CHARS = 15;
+/** Turn stations have only the gap to their neighbour's title to spend, so their titles wrap tighter. */
+const TURN_TITLE_CHARS = 9;
+/** Gap between a turn station's centre and its inside-anchored title. */
+const TURN_INSET = 6;
+/** Estimated glyph width of the 12px title font, for the title rectangles. */
+const TITLE_CHAR_W = 6.5;
+const TITLE_LINE_H = 14;
+const TITLE_DY = 30;
 const TITLE_LINES = 3;
 const NAME_CHARS = 26;
 const NAME_LINES = 2;
@@ -155,7 +200,20 @@ export interface PlacedGroup {
   bands: Array<Cefr | null>;
   /** Wrapped title lines per station. */
   titles: string[][];
+  /** Estimated title boxes in drawing coordinates, one per station. */
+  titleRects: TitleRect[];
 }
+
+export interface TitleRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** x of a station's title text for its anchor. */
+export const titleX = (cx: number, anchor: TitleAnchor): number =>
+  anchor === 'end' ? cx - TURN_INSET : anchor === 'start' ? cx + TURN_INSET : cx;
 
 export interface MapLayout {
   width: number;
@@ -182,6 +240,16 @@ export function layoutMap(groups: LineGroup[], width = MAP_WIDTH): MapLayout {
       prevBand = band;
       return show;
     });
+    const titles = g.views.map((v, k) =>
+      wrapText(v.node.title, layout.anchors[k] === 'middle' ? TITLE_CHARS : TURN_TITLE_CHARS, TITLE_LINES),
+    );
+    const titleRects = titles.map((lines, k): TitleRect => {
+      const w = Math.max(0, ...lines.map((l) => l.length)) * TITLE_CHAR_W;
+      const tx = titleX(layout.positions[k].x, layout.anchors[k]);
+      const x = layout.anchors[k] === 'end' ? tx - w : layout.anchors[k] === 'start' ? tx : tx - w / 2;
+      const top = trackTop + layout.positions[k].y + TITLE_DY - 11;
+      return { x, y: top, w, h: 11 + (lines.length - 1) * TITLE_LINE_H + 4 };
+    });
     return {
       id: g.id,
       name: g.name,
@@ -194,7 +262,8 @@ export function layoutMap(groups: LineGroup[], width = MAP_WIDTH): MapLayout {
       trackTop,
       layout,
       bands,
-      titles: g.views.map((v) => wrapText(v.node.title, TITLE_CHARS, TITLE_LINES)),
+      titles,
+      titleRects,
     };
   });
   return { width, height: y + 8, groups: placed };
@@ -266,10 +335,11 @@ interface StationProps {
   clipId: string;
   band: Cefr | null;
   title: string[];
+  anchor: TitleAnchor;
   onOpen: (id: string) => void;
 }
 
-const Station = memo(function Station({ view, pos, y, clipId, band, title, onOpen }: StationProps) {
+const Station = memo(function Station({ view, pos, y, clipId, band, title, anchor, onOpen }: StationProps) {
   const { node, status, strength } = view;
   const label = `${node.title}, ${node.cefr}, ${STATUS_LABEL[status].toLowerCase()}, strength ${strength}`;
   const cx = pos.x;
@@ -304,9 +374,9 @@ const Station = memo(function Station({ view, pos, y, clipId, band, title, onOpe
         </g>
       ) : null}
       <StationShape status={status} strength={strength} cx={cx} cy={cy} clipId={clipId} />
-      <text className="station__title" x={cx} y={cy + 30} textAnchor="middle" aria-hidden="true">
+      <text className="station__title" x={titleX(cx, anchor)} y={cy + TITLE_DY} textAnchor={anchor} aria-hidden="true">
         {title.map((line, i) => (
-          <tspan key={i} x={cx} dy={i === 0 ? 0 : 14}>
+          <tspan key={i} x={titleX(cx, anchor)} dy={i === 0 ? 0 : TITLE_LINE_H}>
             {line}
           </tspan>
         ))}
@@ -391,6 +461,7 @@ export function MetroMap({
                   clipId={`${uid}-${g.number}-${i}`}
                   band={g.bands[i]}
                   title={g.titles[i]}
+                  anchor={g.layout.anchors[i]}
                   onOpen={onOpen}
                 />
               ))}

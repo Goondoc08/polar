@@ -7,17 +7,17 @@ const logicXp2: Perk = { kind: 'trait', trait: 'logic', currency: 'xp', percent:
 const charmFr: Perk = { kind: 'trait', trait: 'charm', currency: 'francs', percent: 15 };
 
 describe('applyTraitPerks', () => {
-  it('rounds up: 10% of 10 XP is 1, 15% of 1 franc is 1', () => {
+  it('is exact, not rounded: 10% of 10 XP is 1, 15% of 1 franc is 0.15', () => {
     expect(applyTraitPerks({ xp: 10, francs: 0 }, 'logic', [logicXp])).toEqual({ bonusXp: 1, bonusFrancs: 0 });
-    expect(applyTraitPerks({ xp: 0, francs: 1 }, 'charm', [charmFr])).toEqual({ bonusXp: 0, bonusFrancs: 1 });
+    expect(applyTraitPerks({ xp: 0, francs: 1 }, 'charm', [charmFr])).toEqual({ bonusXp: 0, bonusFrancs: 0.15 });
   });
   it('gives nothing on a zero base', () => {
     expect(applyTraitPerks({ xp: 0, francs: 0 }, 'logic', [logicXp, charmFr])).toEqual({ bonusXp: 0, bonusFrancs: 0 });
   });
   it('sums matching percents and ignores other traits, currencies and kinds', () => {
     const perks: Perk[] = [logicXp, logicXp2, charmFr, { kind: 'lucky', percent: 50 }];
-    expect(applyTraitPerks({ xp: 10, francs: 4 }, 'logic', perks)).toEqual({ bonusXp: 3, bonusFrancs: 0 });
-    expect(applyTraitPerks({ xp: 10, francs: 4 }, 'charm', perks)).toEqual({ bonusXp: 0, bonusFrancs: 1 });
+    expect(applyTraitPerks({ xp: 10, francs: 4 }, 'logic', perks)).toEqual({ bonusXp: 2.5, bonusFrancs: 0 });
+    expect(applyTraitPerks({ xp: 10, francs: 4 }, 'charm', perks)).toEqual({ bonusXp: 0, bonusFrancs: 0.6 });
   });
 });
 

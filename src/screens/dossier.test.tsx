@@ -54,6 +54,16 @@ describe('Dossier', () => {
     expect(screen.getByText(/^Weakest: /)).toBeInTheDocument();
   });
 
+  it('lists every item in the snapshot shop, each with a button (disabled ones are labelled with a reason)', async () => {
+    const snap = await loadSnapshot(db, Date.now());
+    renderDossier();
+    const section = await screen.findByRole('region', { name: 'The back room' });
+    const rows = section.querySelectorAll('.shop-row');
+    expect(rows).toHaveLength(snap.shop.length);
+    expect(snap.shop).toHaveLength(6);
+    for (const row of rows) expect(within(row as HTMLElement).getAllByRole('button')).toHaveLength(1);
+  });
+
   it('buys an item after a confirm and takes the price from the purse', async () => {
     await topRank();
     const snap = await loadSnapshot(db, Date.now());

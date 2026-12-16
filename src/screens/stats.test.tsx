@@ -8,6 +8,7 @@ import { ensureSeeded, updateSettings } from '../db/seed';
 import { skillMapSeed } from '../seed';
 import type { ErrorTag } from '../domain/types';
 import { makeAttempt } from '../test/factories';
+import { createFakeLlm } from '../test/fakeLlm';
 import Stats from './Stats';
 
 beforeEach(async () => {
@@ -75,6 +76,8 @@ describe('Stats', () => {
 
   it('starts a session aimed at the top tag', async () => {
     const user = userEvent.setup();
+    const llm = createFakeLlm();
+    setLlmClientOverride(llm);
     await addMisses('prepositions', 4);
     await addMisses('vocabulary', 2);
     renderStats();
@@ -85,6 +88,7 @@ describe('Stats', () => {
       expect(open).toHaveLength(1);
       expect(open[0].focusTag).toBe('prepositions');
     });
+    expect(llm.generateRequests.at(-1)?.focusTag).toBe('prepositions');
   });
 
   it('offers to resume when a session is in progress', async () => {

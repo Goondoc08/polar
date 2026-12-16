@@ -1,7 +1,8 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { gearSvg } from '../assets/gearArt';
 import type { CatalogItem, GearSlot, Rarity } from '../domain/types';
 
-/** Where each slot's gear sits on the shared 200x400 canvas. */
+/** Where each slot's gear sits on the shared 200x400 canvas. Used until (or unless) the art can be measured. */
 const CROP: Record<GearSlot, string> = {
   hat: '52 0 96 66',
   coat: '40 80 120 256',
@@ -37,6 +38,44 @@ const DIAMONDS = [
   [95, 95],
 ];
 
+/**
+ * The crop for each art file, by file name, once known. A file's root `<svg>` may carry
+ * `data-icon-viewbox="x y w h"` (in the 200x400 canvas) to choose its own crop; that wins over
+ * measuring, so hand-redrawn art can set exactly the framing it wants.
+ */
+const iconBoxCache = new Map<string, string>();
+
+const PAD = 0.08;
+
+function parseBox(text: string): [number, number, number, number] | null {
+  const n = text.trim().split(/[\s,]+/).map(Number);
+  if (n.length !== 4 || n.some((v) => !Number.isFinite(v)) || n[2] <= 0 || n[3] <= 0) return null;
+  return [n[0], n[1], n[2], n[3]];
+}
+
+/** The art's own bounding box, padded; null where it cannot be measured (jsdom, hidden, empty). */
+function iconBox(file: string, svg: string, art: SVGGraphicsElement | null): string | null {
+  const cached = iconBoxCache.get(file);
+  if (cached) return cached;
+  let box: string | null = null;
+  const attr = /<svg\b[^>]*\sdata-icon-viewbox\s*=\s*["']([^"']+)["']/i.exec(svg);
+  const declared = attr ? parseBox(attr[1]) : null;
+  if (declared) box = declared.join(' ');
+  else if (art && typeof art.getBBox === 'function') {
+    try {
+      const b = art.getBBox();
+      if (Number.isFinite(b.width) && Number.isFinite(b.height) && b.width > 0 && b.height > 0) {
+        const pad = Math.max(PAD * Math.max(b.width, b.height), 2);
+        box = [b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad].map((v) => Math.round(v * 100) / 100).join(' ');
+      }
+    } catch {
+      box = null; // getBBox throws on an element that is not rendered
+    }
+  }
+  if (box) iconBoxCache.set(file, box);
+  return box;
+}
+
 function inner(svg: string): string {
   const m = /<svg[^>]*>([\s\S]*)<\/svg>/i.exec(svg);
   return m ? m[1] : svg;
@@ -64,11 +103,16 @@ function Frame({ rarity }: { rarity: Rarity }) {
 }
 
 /**
- * One item's art cropped to its slot, inside a square frame whose lines show its rarity.
+ * One item's art cropped to its own bounding box, inside a square frame whose lines show its rarity.
  * The frame alone is not accessible, so lists also print the rarity as text.
  */
 export function GearIcon({ item, size = 56 }: { item: CatalogItem; size?: number }) {
   const art = gearSvg(item.svg);
+  const artRef = useRef<SVGGElement>(null);
+  const [box, setBox] = useState<string>(() => iconBoxCache.get(item.svg) ?? CROP[item.slot]);
+  useLayoutEffect(() => {
+    setBox((art ? iconBox(item.svg, art, artRef.current) : null) ?? CROP[item.slot]);
+  }, [item.svg, item.slot, art]);
   return (
     <svg
       className="gear-icon"
@@ -86,12 +130,13 @@ export function GearIcon({ item, size = 56 }: { item: CatalogItem; size?: number
           y="16"
           width="68"
           height="68"
-          viewBox={CROP[item.slot]}
+          viewBox={box}
           preserveAspectRatio="xMidYMid meet"
           color="var(--cream)"
           style={{ ['--sil-bg' as string]: 'var(--ink-2)' }}
-          dangerouslySetInnerHTML={{ __html: inner(art) }}
-        />
+        >
+          <g ref={artRef} dangerouslySetInnerHTML={{ __html: inner(art) }} />
+        </svg>
       ) : null}
     </svg>
   );

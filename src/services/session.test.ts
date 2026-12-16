@@ -286,5 +286,19 @@ describe('lesson session', () => {
     expect(s2.focusTag).toBe('negation');
     const cards = await getSessionCards(db, s2);
     expect(cards.every((c) => c.fsrs.reps === 0)).toBe(true);
+    expect(llm.generateRequests.at(-1)?.focusTag).toBe('negation');
+  });
+
+  it('sends the focus tag to the prompt even when unanswered cards are cached', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s1 = await startLessonSession(db, llm, { now: T0 });
+    await abandonSession(db, s1.id);
+    expect(llm.calls.generateExercises).toBe(1);
+    const s2 = await startLessonSession(db, llm, { now: T0 + 1000, focusTag: 'negation' });
+    expect(llm.calls.generateExercises).toBe(2);
+    expect(llm.generateRequests.at(-1)?.focusTag).toBe('negation');
+    const cached = new Set(s1.cardIds);
+    expect(s2.cardIds.some((id) => cached.has(id))).toBe(false);
   });
 });

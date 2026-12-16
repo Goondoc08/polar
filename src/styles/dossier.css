@@ -1,6 +1,7 @@
 /* Dossier, gear, stamp and cycle pips. Tokens and shared classes live in base.css. */
 
 .gear-icon {
+  --sil-accent: var(--absinthe);
   flex: none;
   color: var(--cream);
   display: block;

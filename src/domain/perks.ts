@@ -1,7 +1,7 @@
 import { traitLabel } from './traits';
 import type { Perk, TraitId } from './types';
 
-/** Extra XP and francs for one answer, from trait perks matching `trait`. Rounded up. */
+/** Extra XP and francs for one answer, from trait perks matching `trait`. Exact (fractional); callers total these over a session and round down once. */
 export function applyTraitPerks(
   base: { xp: number; francs: number },
   trait: TraitId,
@@ -14,7 +14,7 @@ export function applyTraitPerks(
     if (p.currency === 'xp') xpPct += p.percent;
     else francPct += p.percent;
   }
-  const bonus = (amount: number, pct: number) => (amount > 0 && pct > 0 ? Math.ceil((amount * pct) / 100) : 0);
+  const bonus = (amount: number, pct: number) => (amount > 0 && pct > 0 ? (amount * pct) / 100 : 0);
   return { bonusXp: bonus(base.xp, xpPct), bonusFrancs: bonus(base.francs, francPct) };
 }
 

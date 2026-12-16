@@ -19,6 +19,8 @@ export interface FakeLlm extends LlmClient {
     converse: number;
     debrief: number;
   };
+  /** Every generateExercises request, in order. */
+  generateRequests: Array<Parameters<LlmClient['generateExercises']>[0]>;
 }
 
 export interface FakeLlmOptions {
@@ -33,6 +35,7 @@ const SHAPE_ORDER: ExerciseShape[] = ['translate', 'situation', 'dictation', 're
 export function createFakeLlm(opts: FakeLlmOptions = {}): FakeLlm {
   let failure: LlmErrorKind | null = null;
   let n = 0;
+  const generateRequests: FakeLlm['generateRequests'] = [];
   const calls = { generateExercises: 0, gradeAnswer: 0, generatePlacement: 0, converse: 0, debrief: 0 };
 
   const guard = () => {
@@ -41,11 +44,13 @@ export function createFakeLlm(opts: FakeLlmOptions = {}): FakeLlm {
 
   return {
     calls,
+    generateRequests,
     failWith(kind) {
       failure = kind;
     },
     async generateExercises(req) {
       calls.generateExercises++;
+      generateRequests.push(req);
       guard();
       if (opts.generated) return opts.generated(req);
       const out: GeneratedExercise[] = [];

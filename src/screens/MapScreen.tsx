@@ -22,8 +22,8 @@ function Legend() {
     <ul className="map-legend" aria-label="Station states">
       {LEGEND.map(({ status, strength }) => (
         <li key={status}>
-          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-            <StationShape status={status} strength={strength} cx={15} cy={15} clipId={`${uid}-${status}`} />
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <StationShape status={status} strength={strength} cx={18} cy={18} clipId={`${uid}-${status}`} />
           </svg>
           <span>{STATUS_LABEL[status]}</span>
         </li>

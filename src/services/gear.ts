@@ -16,10 +16,14 @@ export function equippedItems(
 ): Record<GearSlot, CatalogItem | null> {
   const byId = new Map(catalog.map((i) => [i.id, i]));
   const out = Object.fromEntries(GEAR_SLOTS.map((s) => [s, null])) as Record<GearSlot, CatalogItem | null>;
-  for (const row of inventory) {
-    if (!row.equippedSlot) continue;
+  // The catalog decides which slot an item fills, not the stored row. If two rows claim one
+  // slot, the most recently acquired wins.
+  const worn = inventory
+    .filter((r) => r.equippedSlot)
+    .sort((a, b) => a.acquiredAt - b.acquiredAt || a.id.localeCompare(b.id));
+  for (const row of worn) {
     const item = byId.get(row.itemId);
-    if (item) out[row.equippedSlot] = item;
+    if (item) out[item.slot] = item;
   }
   return out;
 }
@@ -49,7 +53,7 @@ export async function buyItem(
     const rank = rankForXp(totalXp(rewards)).rank;
     if (rank < item.rankRequired) throw new Error(`You need rank ${item.rankRequired} to buy that.`);
     const cycle = cycleIndexFor(now, settings!.cycleAnchor, settings!.cycleLength);
-    if (!shopStock(catalog, cycle, rank).some((i) => i.id === itemId)) {
+    if (!shopStock(catalog, cycle).some((i) => i.id === itemId)) {
       throw new Error('That item is not in the shop this cycle.');
     }
     if (francBalance(rewards) < item.price) throw new Error('Not enough francs.');

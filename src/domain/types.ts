@@ -159,7 +159,7 @@ export interface Reward {
   amount: number;
   /**
    * What the reward refers to, so one-time rewards stay one-time:
-   * node id (node_mastered, case_closed), cycle index as a string (cycle_target, perfect_cycle),
+   * node id (node_mastered, case_closed), the cycle's start date, YYYY-MM-DD (cycle_target, perfect_cycle),
    * rank as a string (rank_up), item id (purchase, parcel_opened).
    */
   refId: string | null;

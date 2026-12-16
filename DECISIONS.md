@@ -39,19 +39,20 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 
 ## Phase 2: detective and rewards
 
-- **One SVG per item serves as both the silhouette layer and the icon.** Every file is drawn on the shared 200x400 canvas; the icon is the same file cropped to its slot's region. Half the files to redraw, and the icon always matches what gets worn.
+- **One SVG per item serves as both the silhouette layer and the icon.** Every file is drawn on the shared 200x400 canvas; the icon is the same file cropped to the art. Half the files to redraw, and the icon always matches what gets worn.
 - **Gear art uses `currentColor`, `--sil-bg` for cut-out detail and `--sil-accent` for curios.** Keeps to two tones; curios are the only layer in green, since they are rare rewards worn on the chest and would vanish against a coat otherwise.
 - **Rarity is a frame style** (single line, double line, stepped corners, stepped corners with diamonds), always with the rarity written out beside it.
 - **Parcels are a third currency in `rewards`.** A granted parcel is a +1 row, opening one is a -1 row plus an inventory row, so "unopened parcels" is a sum like the franc balance and no eighth table is needed.
 - **A parcel with nothing new to give pays 25 francs instead.** The spec does not cover owning everything at your rank.
-- **Shop stock is a seeded shuffle of the catalog by cycle number**, at least half of it within one rank of yours. Same six items all cycle, new six next cycle, nothing stored. Owned items stay listed as "Owned".
+- **Shop stock depends only on the cycle number** (a seeded shuffle of the catalog, at least two commons and at most one legendary), so it never changes mid-cycle, rank-ups included; nothing is stored. Owned items stay listed as "Owned".
 - **Which exercises count for which trait:** dictation is Ear, reading is Insight, situation exercises and situation nodes are Charm, vocabulary nodes are Lexicon, grammar nodes are Logic.
 - **Grit-linked gear pays on review answers** (cards you have seen before). Grit has no exercise type of its own, and coming back to reviews is what consistency looks like.
 - **Traits scale 0-100% onto 1-20.** Charm, Ear and Insight read "Untrained" until they have at least one graded answer. Grit is half streak (out of 5 cycles) and half sessions over the last five cycles against the target.
 - **Cases close on evidence-based mastery only**, the same test as the mastery reward, so placement cannot close a case.
-- **Cycle rewards are keyed by cycle number.** Changing cycle length or anchor in Settings renumbers past cycles; already-paid cycle rewards stay paid, and the streak is recomputed under the new settings.
+- **Cycle rewards are keyed by the cycle's start date.** A new cycle that overlaps days already paid does not pay again, so changing length or anchor in Settings cannot pay the same days twice; the streak is recomputed under the new settings.
 - **Streak ward works only while equipped**, counts the three recharge cycles in total rather than in a row, and cannot forgive a cycle that ended before you owned it. Equip history is not stored, so "equipped now" stands in for "equipped then".
 - **Clean sweep** pays when a lesson that included at least one review ends with no reviews due.
-- **Perk bonuses round up**, so +10% on a 10 XP answer is +1 and any franc bonus on a 1-franc answer is +1.
+- **Perk bonuses are totalled exactly over the session and paid rounded down at settle**, so +10% means +10%: six correct 10 XP answers with a +10% item pay +6 XP, and small franc bonuses can pay nothing.
+- **Icons crop to the art's own bounding box, measured in the browser; a file can set `data-icon-viewbox` to choose its own crop.**
 - **Métro map layout:** lines stacked down the page, each a serpentine of three stations per row, told apart by number, name and track style (solid, double, dashed, dot-dash) rather than colour. A list view is one tap away.
 - **Stats counts Minor as not correct** in the accuracy share, and bars for error counts are cream, not green (green is kept for progress and rewards).

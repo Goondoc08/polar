@@ -24,6 +24,26 @@ const fund = (db: Awaited<ReturnType<typeof makeDb>>, francs: number, xp = 0) =>
     xp ? addReward(db, { sessionId: null, currency: 'xp', reason: 'answer_correct', amount: xp, refId: null, createdAt: T0 }) : null,
   ]);
 
+describe('equippedItems', () => {
+  const row = (id: string, itemId: string, equippedSlot: GearSlot | null, acquiredAt: number) => ({
+    id, itemId, source: 'shop' as const, acquiredAt, equippedSlot,
+  });
+  it('places an item by the catalog slot, not the stored one', () => {
+    const out = equippedItems([row('r1', 'hatA', 'coat', 1)], small);
+    expect(out.hat?.id).toBe('hatA');
+    expect(out.coat).toBeNull();
+  });
+  it('keeps the most recently acquired when two rows claim one slot', () => {
+    const rows = [row('r2', 'hatB', 'hat', 20), row('r1', 'hatA', 'hat', 10)];
+    expect(equippedItems(rows, small).hat?.id).toBe('hatB');
+    expect(equippedItems([...rows].reverse(), small).hat?.id).toBe('hatB');
+  });
+  it('ignores unequipped rows and unknown items', () => {
+    const out = equippedItems([row('r1', 'hatA', null, 1), row('r2', 'ghost', 'hat', 2)], small);
+    expect(out.hat).toBeNull();
+  });
+});
+
 describe('buyItem', () => {
   it('buys: writes a negative franc reward and an inventory row', async () => {
     const db = await makeDb();
@@ -50,7 +70,7 @@ describe('buyItem', () => {
 
     const many = Array.from({ length: 12 }, (_, i) => item(`m${i}`, 'hat', 5, { kind: 'streakWard' }));
     const cycle = cycleIndexFor(T0, (await db.settings.get('settings'))!.cycleAnchor, 6);
-    const stocked = new Set(shopStock(many, cycle, 1).map((i) => i.id));
+    const stocked = new Set(shopStock(many, cycle).map((i) => i.id));
     const missing = many.find((i) => !stocked.has(i.id))!;
     await expect(buyItem(db, missing.id, T0, many)).rejects.toThrow(/not in the shop/);
     const here = many.find((i) => stocked.has(i.id))!;

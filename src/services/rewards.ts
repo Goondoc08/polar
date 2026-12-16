@@ -2,9 +2,14 @@ import type { PolarDb } from '../db/db';
 import { getSettings } from '../db/seed';
 import { REWARDS } from '../domain/constants';
 import { countsForCycle, cycleIndexFor, cycleInfo } from '../domain/cycle';
-import { rankForXp, totalXp } from '../domain/progression';
+import { localDateString, parseLocalDate } from '../domain/dates';
+import { applyTraitPerks, cleanSweepBonus } from '../domain/perks';
+import { answerReward, rankForXp, totalXp } from '../domain/progression';
 import { buildNodeViews } from '../domain/strength';
-import type { Reward } from '../domain/types';
+import { traitForExercise } from '../domain/traits';
+import type { Attempt, CatalogItem, Reward, TraitId } from '../domain/types';
+import { itemCatalog } from '../seed';
+import { equippedPerks } from './gear';
 
 export type NewReward = Omit<Reward, 'id' | 'createdAt'> & { createdAt: number };
 
@@ -111,7 +116,11 @@ export async function grantCaseClosedRewards(db: PolarDb, sessionId: string, now
   await addRewards(db, out);
 }
 
-/** Phase 2: cycle target and perfect cycle, each once per cycle. */
+/**
+ * Phase 2: cycle target and perfect cycle, each once per cycle. Keyed by the cycle's start date,
+ * not its number (Settings can renumber cycles), and skipped if any earlier payment of that kind
+ * is dated inside this cycle, so changing the length or anchor never pays the same days twice.
+ */
 export async function grantCycleRewards(db: PolarDb, sessionId: string, now: number): Promise<void> {
   const session = await db.sessions.get(sessionId);
   if (!session || !countsForCycle(session)) return;
@@ -123,11 +132,16 @@ export async function grantCycleRewards(db: PolarDb, sessionId: string, now: num
   if (!settings) return;
   const index = cycleIndexFor(session.finishedAt as number, settings.cycleAnchor, settings.cycleLength);
   const info = cycleInfo(index, sessions, settings, now);
+  const refId = localDateString(info.startMs);
   const has = (reason: Reward['reason']) =>
-    rewards.some((r) => r.reason === reason && r.refId === String(index));
+    rewards.some((r) => {
+      if (r.reason !== reason || !r.refId || !/^\d{4}-\d{2}-\d{2}$/.test(r.refId)) return false;
+      const at = parseLocalDate(r.refId);
+      return at >= info.startMs && at < info.endMs;
+    });
   const out: NewReward[] = [];
   const push = (reason: 'cycle_target' | 'perfect_cycle', xp: number, francs: number, parcels: number) => {
-    const base = { sessionId, reason, refId: String(index), createdAt: now };
+    const base = { sessionId, reason, refId, createdAt: now };
     if (xp) out.push({ ...base, currency: 'xp', amount: xp });
     if (francs) out.push({ ...base, currency: 'francs', amount: francs });
     if (parcels) out.push({ ...base, currency: 'parcel', amount: parcels });
@@ -141,8 +155,97 @@ export async function grantCycleRewards(db: PolarDb, sessionId: string, now: num
   await addRewards(db, out);
 }
 
+/** True if the card had been answered (and graded) in an earlier session, so this attempt was a review. */
+async function attemptWasReview(db: PolarDb, attempt: Attempt): Promise<boolean> {
+  if (!attempt.cardId) return false;
+  const earlier = await db.attempts
+    .where('cardId')
+    .equals(attempt.cardId)
+    .filter((o) => o.sessionId !== attempt.sessionId && o.verdict !== 'pending' && o.createdAt < attempt.createdAt)
+    .count();
+  return earlier > 0;
+}
+
+/**
+ * Trait perks, settled once per session with exact maths: the fractional bonus of every graded
+ * answer is totalled per currency and the whole units are paid in one top-up row. Safe to repeat;
+ * it only ever pays the difference to what the session has already received, never a negative.
+ */
+export async function grantPerkBonuses(
+  db: PolarDb,
+  sessionId: string,
+  now: number,
+  catalog: CatalogItem[] = itemCatalog.items,
+): Promise<void> {
+  const perks = equippedPerks(await db.inventory.toArray(), catalog);
+  if (!perks.some((p) => p.kind === 'trait')) return;
+  const attempts = await db.attempts.where('sessionId').equals(sessionId).toArray();
+  let xp = 0;
+  let francs = 0;
+  for (const a of attempts) {
+    if (a.verdict === 'pending') continue;
+    const node = await db.nodes.get(a.nodeId);
+    if (!node) continue;
+    const base = answerReward(a.verdict);
+    const traits: TraitId[] = [traitForExercise(node.type, a.shape)];
+    // Grit has no exercise of its own; its perks apply to reviews (cards seen before).
+    if (await attemptWasReview(db, a)) traits.push('grit');
+    for (const t of traits) {
+      const b = applyTraitPerks(base, t, perks);
+      xp += b.bonusXp;
+      francs += b.bonusFrancs;
+    }
+  }
+  const rewards = await db.rewards.where('sessionId').equals(sessionId).toArray();
+  const out: NewReward[] = [];
+  for (const [currency, total] of [['xp', xp], ['francs', francs]] as const) {
+    const paid = rewards
+      .filter((r) => r.reason === 'perk_bonus' && r.currency === currency)
+      .reduce((t, r) => t + r.amount, 0);
+    const due = Math.floor(total + 1e-9) - paid;
+    if (due > 0) out.push({ sessionId, currency, reason: 'perk_bonus', amount: due, refId: sessionId, createdAt: now });
+  }
+  await addRewards(db, out);
+}
+
+/**
+ * Clean sweep: a finished lesson that included a review, has no answer still waiting to be graded,
+ * and left no review due. Checked at settle so reviews queued offline at finish are revisited.
+ */
+export async function grantCleanSweep(
+  db: PolarDb,
+  sessionId: string,
+  now: number,
+  catalog: CatalogItem[] = itemCatalog.items,
+): Promise<void> {
+  const session = await db.sessions.get(sessionId);
+  if (!session || session.kind !== 'lesson' || session.finishedAt === null) return;
+  const bonus = cleanSweepBonus(equippedPerks(await db.inventory.toArray(), catalog));
+  if (bonus <= 0) return;
+  const rewards = await db.rewards.where('sessionId').equals(sessionId).toArray();
+  if (rewards.some((r) => r.reason === 'clean_sweep')) return;
+  const attempts = await db.attempts.where('sessionId').equals(sessionId).toArray();
+  if (attempts.some((a) => a.verdict === 'pending')) return;
+  let hadReview = false;
+  for (const a of attempts) {
+    if (await attemptWasReview(db, a)) {
+      hadReview = true;
+      break;
+    }
+  }
+  if (!hadReview) return;
+  const dueLeft = await db.cards.filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now).count();
+  if (dueLeft > 0) return;
+  await addReward(db, { sessionId, currency: 'xp', reason: 'clean_sweep', amount: bonus, refId: sessionId, createdAt: now });
+}
+
 /** Idempotent: safe to call any number of times. One-time rewards are keyed by refId. */
-export async function settleSession(db: PolarDb, sessionId: string, now: number): Promise<void> {
+export async function settleSession(
+  db: PolarDb,
+  sessionId: string,
+  now: number,
+  catalog: CatalogItem[] = itemCatalog.items,
+): Promise<void> {
   await getSettings(db);
   await db.transaction(
     'rw',
@@ -156,6 +259,8 @@ export async function settleSession(db: PolarDb, sessionId: string, now: number)
       // Case closed and cycle rewards come before rank-ups: they can add XP that moves the rank.
       await grantCaseClosedRewards(db, sessionId, now);
       await grantCycleRewards(db, sessionId, now);
+      await grantPerkBonuses(db, sessionId, now, catalog);
+      await grantCleanSweep(db, sessionId, now, catalog);
       await grantRankUpRewards(db, sessionId, now);
       await rewriteSessionTotals(db, sessionId);
     },

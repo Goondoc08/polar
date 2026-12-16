@@ -13,6 +13,7 @@
 }
 
 .detective {
+  --sil-accent: var(--absinthe);
   position: relative;
   color: var(--cream-2);
   flex: none;

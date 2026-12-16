@@ -26,7 +26,7 @@ vi.mock('../seed', async (importOriginal) => {
 import { db, TABLE_NAMES } from '../db/db';
 import { ensureSeeded } from '../db/seed';
 import { skillMapSeed } from '../seed';
-import { MetroMap, layoutStations, layoutMap, wrapText, MAP_WIDTH } from '../components/MetroMap';
+import { MetroMap, layoutStations, layoutMap, sampleTrack, wrapText, MAP_WIDTH } from '../components/MetroMap';
 import MapScreen from './MapScreen';
 
 beforeEach(async () => {
@@ -164,6 +164,38 @@ describe('layoutStations', () => {
     expect(m.groups[1].top).toBeGreaterThanOrEqual(m.groups[0].trackTop + m.groups[0].layout.height);
     expect(m.height).toBeGreaterThan(m.groups[1].trackTop);
     expect(m.groups[1].nameLines.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('title boxes', () => {
+  it('keeps every track segment out of every title box, and the titles inside the drawing', () => {
+    const views = Array.from({ length: 14 }, (_, i) =>
+      view(`t${i}`, 'l1', 'available', 0, { title: 'Imparfait versus passé composé' }),
+    );
+    const m = layoutMap([{ id: 'l1', name: 'Grammar line', views }]);
+    const g = m.groups[0];
+    const pad = 5; // half of the widest track stroke
+    const pts = sampleTrack(g.layout, g.trackTop);
+    expect(pts.length).toBeGreaterThan(100);
+    expect(g.titleRects).toHaveLength(14);
+    g.titleRects.forEach((r, i) => {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w).toBeLessThanOrEqual(m.width);
+      const hit = pts.find(
+        (p) => p.x > r.x - pad && p.x < r.x + r.w + pad && p.y > r.y - pad && p.y < r.y + r.h + pad,
+      );
+      expect(hit, `title ${i}`).toBeUndefined();
+    });
+  });
+
+  it('tucks turn titles to the inside of the turn', () => {
+    const { anchors } = layoutStations(14);
+    expect(anchors[2]).toBe('end');
+    expect(anchors[3]).toBe('end');
+    expect(anchors[5]).toBe('start');
+    expect(anchors[6]).toBe('start');
+    expect(anchors[1]).toBe('middle');
+    expect(anchors[13]).toBe('middle');
   });
 });
 
