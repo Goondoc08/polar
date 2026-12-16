@@ -1,0 +1,153 @@
+/* Métro map. Ink and cream, with absinthe only for the progress fill. */
+
+.metro {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.metro .metro-sep {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.metro .roundel circle {
+  fill: var(--cream);
+}
+.metro .roundel text {
+  fill: var(--ink);
+  font-family: var(--font-display);
+  font-size: 17px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.metro .line-name {
+  fill: var(--cream);
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+.metro .line-count {
+  fill: var(--cream-2);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.metro .track {
+  fill: none;
+  stroke: var(--cream);
+  stroke-linejoin: round;
+}
+.metro .track--inner {
+  stroke: var(--ink);
+}
+
+.metro .station {
+  cursor: pointer;
+  outline: none;
+}
+.metro .station__hit {
+  fill: transparent;
+}
+.metro .station__focus {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.metro .station:focus-visible .station__focus {
+  stroke: var(--absinthe);
+}
+.metro .station__bg {
+  fill: var(--ink);
+}
+.metro .station__ring {
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 2;
+}
+.metro .station__ring--outer {
+  stroke-width: 1.5;
+}
+.metro .station__ring--locked {
+  stroke: var(--cream-3);
+  stroke-width: 1.5;
+}
+.metro .station__lockbar {
+  fill: var(--cream-3);
+}
+.metro .station__fill {
+  fill: var(--absinthe);
+}
+.metro .station--locked {
+  opacity: 0.6;
+}
+.metro .station__title {
+  fill: var(--cream);
+  font-family: var(--font-body);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--ink);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.metro .station--locked .station__title {
+  fill: var(--cream-3);
+}
+.metro .band rect {
+  fill: var(--ink);
+  stroke: var(--cream-3);
+  stroke-width: 1;
+}
+.metro .band text {
+  fill: var(--cream-2);
+  font-family: var(--font-body);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+
+/* Legend and summary above the map */
+.map-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--cream-2);
+}
+.map-legend svg {
+  flex: none;
+}
+.map-legend .station__bg {
+  fill: var(--ink);
+}
+.map-legend .station__ring {
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: 2;
+}
+.map-legend .station__ring--outer {
+  stroke-width: 1.5;
+}
+.map-legend .station__ring--locked {
+  stroke: var(--cream-3);
+  stroke-width: 1.5;
+}
+.map-legend .station__lockbar {
+  fill: var(--cream-3);
+}
+.map-legend .station__fill {
+  fill: var(--absinthe);
+}
+.map-toggle {
+  min-height: var(--tap);
+  align-self: flex-start;
+}

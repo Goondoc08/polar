@@ -8,7 +8,9 @@ import { getSettings } from '../db/seed';
 import { REWARDS } from '../domain/constants';
 import { francWord, formatFrancs } from '../domain/format';
 import { getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
+import { Stamp } from '../components/Stamp';
 import './../styles/session.css';
+import './../styles/dossier.css';
 
 type Loaded = { ok: true; summary: SessionSummary } | { ok: false; message: string };
 
@@ -63,8 +65,35 @@ export function SummaryScreen() {
       </button>
     );
   }
-  // MOMENT SLOT (next phase): parcel moments (s.parcels) and case-closed moments (s.closedCases)
-  // are shown here, in that order, using the same `.moment` pattern as the rank-up above.
+  // Then one moment per closed case, then one for a parcel that has arrived.
+  const caseIdx = momentIdx - s.rankUps.length;
+  const closedCase = caseIdx >= 0 ? s.closedCases[caseIdx] : undefined;
+  if (closedCase) {
+    return (
+      <button type="button" className="moment moment--tap" onClick={() => setMomentIdx((i) => i + 1)}>
+        <span className="label">Case closed</span>
+        <span className="moment__text">{closedCase.canDo ?? closedCase.title}</span>
+        <Stamp large date={s.session.finishedAt ?? s.session.startedAt} />
+        <span className="small muted">Tap to continue</span>
+      </button>
+    );
+  }
+  if (s.parcels > 0 && caseIdx === s.closedCases.length) {
+    return (
+      <div className="moment" role="dialog" aria-label="Parcel">
+        <span className="label">A parcel has arrived</span>
+        <span className="moment__text">The dealer left something at the door.</span>
+        <div className="stack moment__actions">
+          <button type="button" className="btn btn--primary" onClick={() => navigate('/dossier', { replace: true })}>
+            Open it in your dossier
+          </button>
+          <button type="button" className="btn" onClick={() => setMomentIdx((i) => i + 1)}>
+            Later
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   async function gradeNow() {
     setGrading(true);
@@ -146,6 +175,26 @@ export function SummaryScreen() {
           <p className="accent">
             <strong data-testid="francs">+{s.francs}</strong> {francWord(s.francs)}
           </p>
+        </div>
+        <div className="stack">
+          {(s.perkBonusXp > 0 || s.perkBonusFrancs > 0) && (
+            <p className="small accent">
+              Gear bonus
+              {s.perkBonusXp > 0 ? ` +${s.perkBonusXp} XP` : ''}
+              {s.perkBonusFrancs > 0 ? ` +${s.perkBonusFrancs} ${francWord(s.perkBonusFrancs)}` : ''}
+            </p>
+          )}
+          {s.cleanSweepXp > 0 && <p className="small accent">Clean sweep +{s.cleanSweepXp} XP</p>}
+          {s.cycleTargetMet && (
+            <p className="small accent">
+              Cycle target met +{REWARDS.cycleTarget.xp} XP +{REWARDS.cycleTarget.francs} francs
+            </p>
+          )}
+          {s.perfectCycle && (
+            <p className="small accent">
+              Perfect cycle +{REWARDS.perfectCycle.xp} XP +{REWARDS.perfectCycle.francs} francs +1 parcel
+            </p>
+          )}
         </div>
       </section>
 

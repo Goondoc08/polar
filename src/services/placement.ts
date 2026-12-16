@@ -139,7 +139,7 @@ export async function finishPlacement(
 
   await db.transaction(
     'rw',
-    [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.settings],
+    [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.inventory, db.settings],
     async () => {
       for (const id of outcome.masteredNodeIds) {
         await db.nodes.update(id, { manualStatus: 'mastered', manualAt: now });

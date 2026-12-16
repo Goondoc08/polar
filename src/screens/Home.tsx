@@ -6,10 +6,11 @@ import { startLessonSession } from '../services/session';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from '../components/Bar';
 import { Detective } from '../components/Detective';
+import '../styles/dossier.css';
 import { ErrorState, Loading } from '../components/States';
 import { formatFrancs } from '../domain/format';
 
-function GearIcon() {
+function SettingsIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
       <circle cx="12" cy="12" r="3.2" />
@@ -27,7 +28,7 @@ export default function Home() {
   if (error) return <main className="page"><ErrorState message={error.message} /></main>;
   if (!snapshot) return <main className="page"><Loading /></main>;
 
-  const { rank, settings, activeSession } = snapshot;
+  const { rank, settings, activeSession, cycle } = snapshot;
   const atTop = rank.xpForNext === 0;
 
   async function start() {
@@ -55,13 +56,13 @@ export default function Home() {
           <p className="label">{settings.detectiveName || 'Detective'}</p>
         </div>
         <Link to="/settings" className="icon-btn" aria-label="Settings">
-          <GearIcon />
+          <SettingsIcon />
         </Link>
       </header>
 
       <section className="home__hero">
         <div className="home__figure">
-          <Detective size={84} />
+          <Detective size={84} equipped={snapshot.equipped} />
         </div>
         <div className="stack home__rank">
           <p className="label">Rank {rank.rank}</p>
@@ -92,8 +93,27 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Cycle pips go here in the next phase. */}
-      <div className="home__cycle" data-slot="cycle-pips" />
+      <div className="home__cycle" data-slot="cycle-pips">
+        <div className="cycle">
+          <div className="pips" role="img" aria-label={`${Math.min(cycle.sessionsDone, cycle.target)} of ${cycle.target} sessions done this cycle`} data-testid="cycle-pips">
+            {Array.from({ length: cycle.target }, (_, i) => (
+              <span key={i} className={i < cycle.sessionsDone ? 'pip pip--on' : 'pip'} />
+            ))}
+            {cycle.sessionsDone > cycle.target ? (
+              <span className="cycle__more">+{cycle.sessionsDone - cycle.target}</span>
+            ) : null}
+          </div>
+          <p className="small muted">
+            Cycle day {cycle.dayInCycle} of {cycle.length} · {cycle.sessionsDone} of {cycle.target} sessions
+            {snapshot.streak >= 1 ? ` · Streak ${snapshot.streak}` : ''}
+          </p>
+          {snapshot.parcels > 0 ? (
+            <Link to="/dossier" className="cycle__parcel accent">
+              Parcel waiting
+            </Link>
+          ) : null}
+        </div>
+      </div>
 
       <section className="stack home__action">
         {problem ? (

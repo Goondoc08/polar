@@ -5,11 +5,14 @@ import type { PolarDb } from '../db/db';
 import { RANK_TITLES, RECENT_ATTEMPTS_FOR_TAGS, REWARDS, TOP_ERROR_TAGS_IN_PROMPT } from '../domain/constants';
 import { newFsrsState, reviewCard } from '../domain/fsrs';
 import { pickSession, topErrorTags } from '../domain/picker';
+import { cleanSweepBonus, applyTraitPerks } from '../domain/perks';
 import { answerReward } from '../domain/progression';
+import { traitForExercise } from '../domain/traits';
 import { masteredBands } from '../domain/strength';
 import { ERROR_TAGS } from '../domain/types';
 import type {
   Attempt,
+  CatalogItem,
   Card,
   ErrorTag,
   ExerciseShape,
@@ -18,10 +21,20 @@ import type {
   Session,
   SkillNode,
 } from '../domain/types';
+import { itemCatalog } from '../seed';
+import { equippedPerks } from './gear';
 import { addReward, addRewards, settleSession, type NewReward } from './rewards';
 import { loadSnapshot } from './snapshot';
 
-const ALL_TABLES = (db: PolarDb) => [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.settings];
+const ALL_TABLES = (db: PolarDb) => [
+  db.nodes,
+  db.cards,
+  db.attempts,
+  db.sessions,
+  db.rewards,
+  db.inventory,
+  db.settings,
+];
 
 function briefOf(node: SkillNode): NodeBrief {
   return {
@@ -221,7 +234,7 @@ async function gradeCard(
 export async function submitAnswer(
   db: PolarDb,
   llm: LlmClient,
-  input: { sessionId: string; cardId: string; answer: string; now: number },
+  input: { sessionId: string; cardId: string; answer: string; now: number; catalog?: CatalogItem[] },
 ): Promise<Attempt> {
   const { sessionId, cardId, answer, now } = input;
   const session = await db.sessions.get(sessionId);
@@ -257,7 +270,7 @@ export async function submitAnswer(
 
   try {
     const grade = await gradeCard(db, llm, card, answer);
-    return await applyGrade(db, attempt.row.id, grade, now);
+    return await applyGrade(db, attempt.row.id, grade, now, input.catalog);
   } catch (e) {
     if (e instanceof LlmError && isQueueable(e)) {
       // Queued. A busy queue is marked in `explanation` (empty on a pending row otherwise)
@@ -284,8 +297,9 @@ export async function applyGrade(
   attemptId: string,
   grade: GradeResult,
   now: number,
+  catalog: CatalogItem[] = itemCatalog.items,
 ): Promise<Attempt> {
-  return db.transaction('rw', db.attempts, db.cards, db.rewards, async () => {
+  return db.transaction('rw', [db.attempts, db.cards, db.rewards, db.nodes, db.inventory], async () => {
     const attempt = await db.attempts.get(attemptId);
     if (!attempt) throw new Error('Attempt not found.');
     if (attempt.verdict !== 'pending') return attempt;
@@ -299,9 +313,11 @@ export async function applyGrade(
     };
     await db.attempts.put(updated);
 
+    let wasReview = false;
     if (attempt.cardId) {
       const card = await db.cards.get(attempt.cardId);
       if (card) {
+        wasReview = card.fsrs.reps > 0;
         const fsrs = reviewCard(card.fsrs, grade.verdict, now);
         await db.cards.put({ ...card, fsrs, due: fsrs.due });
       }
@@ -317,6 +333,26 @@ export async function applyGrade(
     const rows: NewReward[] = [];
     if (amounts.xp) rows.push({ ...base, currency: 'xp', amount: amounts.xp });
     if (amounts.francs) rows.push({ ...base, currency: 'francs', amount: amounts.francs });
+    // Gear perks only add to what the answer already earned.
+    const perks = equippedPerks(await db.inventory.toArray(), catalog);
+    if (perks.length) {
+      const node = await db.nodes.get(attempt.nodeId);
+      let bonusXp = 0;
+      let bonusFrancs = 0;
+      if (node) {
+        const traits = [traitForExercise(node.type, attempt.shape)];
+        // Grit has no exercise of its own; its perks apply to reviews (cards seen before).
+        if (wasReview) traits.push('grit');
+        for (const t of traits) {
+          const b = applyTraitPerks(amounts, t, perks);
+          bonusXp += b.bonusXp;
+          bonusFrancs += b.bonusFrancs;
+        }
+      }
+      const perkBase = { sessionId: attempt.sessionId, reason: 'perk_bonus' as const, refId: attempt.id, createdAt: now };
+      if (bonusXp) rows.push({ ...perkBase, currency: 'xp', amount: bonusXp });
+      if (bonusFrancs) rows.push({ ...perkBase, currency: 'francs', amount: bonusFrancs });
+    }
     await addRewards(db, rows);
     return updated;
   });
@@ -357,7 +393,29 @@ export async function gradePending(
   return { graded, remaining, error };
 }
 
-export async function finishSession(db: PolarDb, sessionId: string, now: number): Promise<void> {
+/**
+ * A review card is one the learner had answered in an earlier session (an attempt on the same
+ * card from another session), so it already had reps before this session.
+ */
+async function sessionHadReview(db: PolarDb, sessionId: string, attempts: Attempt[]): Promise<boolean> {
+  for (const a of attempts) {
+    if (!a.cardId) continue;
+    const earlier = await db.attempts
+      .where('cardId')
+      .equals(a.cardId)
+      .filter((o) => o.sessionId !== sessionId && o.verdict !== 'pending')
+      .count();
+    if (earlier > 0) return true;
+  }
+  return false;
+}
+
+export async function finishSession(
+  db: PolarDb,
+  sessionId: string,
+  now: number,
+  catalog: CatalogItem[] = itemCatalog.items,
+): Promise<void> {
   await db.transaction('rw', ALL_TABLES(db), async () => {
     const session = await db.sessions.get(sessionId);
     if (!session) throw new Error('Session not found.');
@@ -384,6 +442,30 @@ export async function finishSession(db: PolarDb, sessionId: string, now: number)
           refId: null,
           createdAt: now,
         });
+      }
+    }
+    // Clean sweep: a lesson that included a review and left no review due.
+    if (session.kind === 'lesson') {
+      const bonus = cleanSweepBonus(equippedPerks(await db.inventory.toArray(), catalog));
+      if (bonus > 0) {
+        const had = await db.rewards
+          .where('sessionId')
+          .equals(sessionId)
+          .filter((r) => r.reason === 'clean_sweep')
+          .count();
+        if (!had && (await sessionHadReview(db, sessionId, attempts))) {
+          const dueLeft = await db.cards.filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now).count();
+          if (dueLeft === 0) {
+            await addReward(db, {
+              sessionId,
+              currency: 'xp',
+              reason: 'clean_sweep',
+              amount: bonus,
+              refId: sessionId,
+              createdAt: now,
+            });
+          }
+        }
       }
     }
     await settleSession(db, sessionId, now);
@@ -419,6 +501,12 @@ export interface SessionSummary {
   rankUps: Array<{ rank: number; title: string }>;
   masteredNodes: SkillNode[];
   closedCases: SkillNode[];
+  /** Bonus XP and francs from gear perks on this session's answers. */
+  perkBonusXp: number;
+  perkBonusFrancs: number;
+  cleanSweepXp: number;
+  cycleTargetMet: boolean;
+  perfectCycle: boolean;
   topErrorTag: ErrorTag | null;
   rewards: Reward[];
 }
@@ -434,6 +522,9 @@ export async function getSessionSummary(db: PolarDb, sessionId: string): Promise
   attempts.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   const sum = (c: Reward['currency'], positiveOnly = false) =>
     rewards.reduce((t, r) => (r.currency === c && (!positiveOnly || r.amount > 0) ? t + r.amount : t), 0);
+
+  const sumReason = (reason: RewardReason, c: Reward['currency']) =>
+    rewards.reduce((t, r) => (r.reason === reason && r.currency === c ? t + r.amount : t), 0);
 
   const refIds = (reason: RewardReason) => [
     ...new Set(rewards.filter((r) => r.reason === reason && r.refId != null).map((r) => r.refId as string)),
@@ -468,6 +559,11 @@ export async function getSessionSummary(db: PolarDb, sessionId: string): Promise
       .map((rank) => ({ rank, title: RANK_TITLES[rank - 1] ?? '' })),
     masteredNodes: await nodeIdsFor('node_mastered'),
     closedCases: await nodeIdsFor('case_closed'),
+    perkBonusXp: sumReason('perk_bonus', 'xp'),
+    perkBonusFrancs: sumReason('perk_bonus', 'francs'),
+    cleanSweepXp: sumReason('clean_sweep', 'xp'),
+    cycleTargetMet: rewards.some((r) => r.reason === 'cycle_target'),
+    perfectCycle: rewards.some((r) => r.reason === 'perfect_cycle'),
     topErrorTag,
     rewards,
   };

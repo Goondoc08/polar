@@ -1,45 +1,47 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { skillMapSeed } from '../seed';
-import type { NodeView } from '../domain/strength';
+import type { NodeStatus } from '../domain/types';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from '../components/Bar';
+import { groupViewsByLine, MetroMap, StationShape } from '../components/MetroMap';
 import { NodeSheet } from '../components/NodeSheet';
 import { NodeStatusGlyph, STATUS_LABEL } from '../components/NodeStatusGlyph';
 import { Empty, ErrorState, Loading } from '../components/States';
+import './../styles/map.css';
 
-interface Group {
-  id: string;
-  name: string;
-  views: NodeView[];
-}
+const LEGEND: Array<{ status: NodeStatus; strength: number }> = [
+  { status: 'locked', strength: 0 },
+  { status: 'available', strength: 0 },
+  { status: 'practicing', strength: 50 },
+  { status: 'mastered', strength: 100 },
+];
 
-function groupByLine(views: NodeView[]): Group[] {
-  const byLine = new Map<string, NodeView[]>();
-  for (const v of views) {
-    const list = byLine.get(v.node.line);
-    if (list) list.push(v);
-    else byLine.set(v.node.line, [v]);
-  }
-  const groups: Group[] = [];
-  for (const line of skillMapSeed.lines) {
-    const list = byLine.get(line.id);
-    if (list) {
-      groups.push({ id: line.id, name: line.name, views: list });
-      byLine.delete(line.id);
-    }
-  }
-  // A node whose line is missing from the seed still shows, under its line id.
-  for (const [id, list] of byLine) groups.push({ id, name: id, views: list });
-  return groups;
+function Legend() {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <ul className="map-legend" aria-label="Station states">
+      {LEGEND.map(({ status, strength }) => (
+        <li key={status}>
+          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+            <StationShape status={status} strength={strength} cx={15} cy={15} clipId={`${uid}-${status}`} />
+          </svg>
+          <span>{STATUS_LABEL[status]}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function MapScreen() {
   const { snapshot, error } = useSnapshot();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [listView, setListView] = useState(false);
+  const views = snapshot?.views;
+  const groups = useMemo(() => (views ? groupViewsByLine(skillMapSeed.lines, views) : []), [views]);
 
   if (error) return <main className="page"><ErrorState message={error.message} /></main>;
-  if (!snapshot) return <main className="page"><Loading /></main>;
-  if (snapshot.views.length === 0) {
+  if (!snapshot || !views) return <main className="page"><Loading /></main>;
+  if (views.length === 0) {
     return (
       <main className="page">
         <Empty title="No stops yet" body="The skill map is empty." />
@@ -47,8 +49,8 @@ export default function MapScreen() {
     );
   }
 
-  const groups = groupByLine(snapshot.views);
-  const open = openId ? snapshot.views.find((v) => v.node.id === openId) : undefined;
+  const mastered = views.filter((v) => v.status === 'mastered').length;
+  const open = openId ? views.find((v) => v.node.id === openId) : undefined;
 
   return (
     <main className="page">
@@ -56,31 +58,44 @@ export default function MapScreen() {
         <h1>Map</h1>
       </header>
 
-      {groups.map((g) => (
-        <section key={g.id} className="stack map-line" aria-label={g.name}>
-          <h2>{g.name}</h2>
-          <div className="rule" />
-          <ul className="map-list">
-            {g.views.map((v) => (
-              <li key={v.node.id}>
-                <button type="button" className="map-row" onClick={() => setOpenId(v.node.id)}>
-                  <span className="map-row__glyph">
-                    <NodeStatusGlyph status={v.status} />
-                  </span>
-                  <span className="map-row__main">
-                    <span className="map-row__title">{v.node.title}</span>
-                    <Bar value={v.strength} max={100} label={`${v.node.title} strength`} />
-                    <span className="sr-only">{STATUS_LABEL[v.status]}</span>
-                  </span>
-                  <span className="tag map-row__band">{v.node.cefr}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <Legend />
+      <p className="small muted">
+        {mastered} of {views.length} stations mastered
+      </p>
+      <button type="button" className="btn btn--quiet map-toggle" onClick={() => setListView((v) => !v)}>
+        {listView ? 'Map view' : 'List view'}
+      </button>
 
-      {open ? <NodeSheet view={open} onClose={() => setOpenId(null)} /> : null}
+      {listView ? (
+        <>
+          {groups.map((g) => (
+            <section key={g.id} className="stack map-line" aria-label={g.name}>
+              <h2>{g.name}</h2>
+              <div className="rule" />
+              <ul className="map-list">
+                {g.views.map((v) => (
+                  <li key={v.node.id}>
+                    <button type="button" className="map-row" onClick={() => setOpenId(v.node.id)}>
+                      <span className="map-row__glyph">
+                        <NodeStatusGlyph status={v.status} />
+                      </span>
+                      <span className="map-row__main">
+                        <span className="map-row__title">{v.node.title}</span>
+                        <Bar value={v.strength} max={100} label={`${v.node.title} strength`} />
+                        <span className="sr-only">{STATUS_LABEL[v.status]}</span>
+                      </span>
+                      <span className="tag map-row__band">{v.node.cefr}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {open ? <NodeSheet view={open} onClose={() => setOpenId(null)} /> : null}
+        </>
+      ) : (
+        <MetroMap lines={skillMapSeed.lines} views={views} />
+      )}
     </main>
   );
 }

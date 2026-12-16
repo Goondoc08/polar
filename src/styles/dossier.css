@@ -1,0 +1,241 @@
+/* Dossier, gear, stamp and cycle pips. Tokens and shared classes live in base.css. */
+
+.gear-icon {
+  flex: none;
+  color: var(--cream);
+  display: block;
+}
+
+/* ---------- Stamp ---------- */
+.stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border: 2px solid var(--cream-2);
+  outline: 1px solid var(--cream-3);
+  outline-offset: 2px;
+  color: var(--cream-2);
+  transform: rotate(-4deg);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  max-width: 100%;
+}
+.stamp__text {
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.stamp__date {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  border-top: 1px solid var(--cream-3);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+.stamp--large {
+  color: var(--absinthe);
+  border-color: var(--absinthe);
+  outline-color: var(--absinthe-dim);
+  padding: 8px 20px;
+  align-self: center;
+  transform: rotate(-6deg);
+}
+.stamp--large .stamp__text {
+  font-size: 26px;
+}
+.stamp--large .stamp__date {
+  font-size: 13px;
+  border-top-color: var(--absinthe-dim);
+}
+
+/* ---------- Dossier ---------- */
+.dossier {
+  gap: var(--space-4);
+}
+.dossier__rank {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+.dossier__num {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.dossier__facts {
+  align-items: flex-start;
+}
+.dossier__gear {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.dossier__figure {
+  flex: none;
+  padding: var(--space-2);
+  background: var(--ink);
+  border: 1px solid var(--ink-3);
+}
+.dossier__slots {
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-2);
+}
+.slot-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-1) var(--space-2);
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius);
+  color: var(--cream);
+  text-align: left;
+}
+.slot-btn__empty {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px dashed var(--cream-3);
+}
+.slot-btn__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gear-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.gear-line__text {
+  flex: 1;
+  min-width: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.gear-line__name {
+  font-weight: 600;
+}
+li.gear-line > .btn {
+  width: 100%;
+}
+
+/* Traits */
+.trait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.meter {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+  height: 10px;
+}
+.meter__step {
+  background: var(--ink-3);
+}
+.meter__step--on {
+  background: var(--absinthe);
+}
+
+/* Inventory */
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+}
+.inv-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2);
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius);
+  color: var(--cream);
+  text-align: center;
+}
+.inv-cell__name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Shop */
+.shop-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--ink-3);
+}
+
+/* Closed cases */
+.case-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+/* Moments */
+.parcel-glyph {
+  background: transparent;
+  border: 1px solid var(--cream-3);
+  color: var(--cream);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: var(--space-5);
+}
+.moment__text {
+  font-size: 20px;
+  max-width: 24ch;
+}
+.moment__title {
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+.moment__actions {
+  width: 100%;
+  max-width: 320px;
+}
+.moment__actions .btn,
+.moment .btn--block {
+  width: 100%;
+}
+
+/* ---------- Home cycle ---------- */
+.cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.cycle__more {
+  align-self: center;
+  font-size: 13px;
+  color: var(--absinthe);
+}
+.cycle__parcel {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  align-self: flex-start;
+}

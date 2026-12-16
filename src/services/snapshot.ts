@@ -1,8 +1,24 @@
 import type { PolarDb } from '../db/db';
 import { francBalance, parcelCount, rankForXp, totalXp } from '../domain/progression';
 import { buildNodeViews, type NodeView } from '../domain/strength';
-import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
+import type {
+  Attempt,
+  CatalogItem,
+  Card,
+  GearSlot,
+  InventoryRow,
+  Reward,
+  Session,
+  Settings,
+  SkillNode,
+} from '../domain/types';
 import { getSettings } from '../db/seed';
+import { closedCases } from '../domain/cases';
+import { currentCycle, cycleStreak, type CycleInfo } from '../domain/cycle';
+import { shopStock } from '../domain/shop';
+import { computeTraits, type TraitValue } from '../domain/traits';
+import { itemCatalog } from '../seed';
+import { equippedItems } from './gear';
 
 export interface Snapshot {
   settings: Settings;
@@ -20,6 +36,17 @@ export interface Snapshot {
   rank: ReturnType<typeof rankForXp>;
   dueReviewCount: number;
   activeSession: Session | null;
+  cycle: CycleInfo;
+  /** Consecutive cycles that met the target, including the current one once met. */
+  streak: number;
+  /** null when no streak ward is equipped. */
+  wardCharged: boolean | null;
+  traits: TraitValue[];
+  equipped: Record<GearSlot, CatalogItem | null>;
+  ownedItemIds: Set<string>;
+  closedCases: Array<{ node: SkillNode; closedAt: number }>;
+  /** This cycle's stock. Owned items are included; the UI marks them sold. */
+  shop: CatalogItem[];
 }
 
 /** Read every table in one read transaction and derive everything else. Nothing here is stored. */
@@ -50,6 +77,18 @@ export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> 
     raw.sessions
       .filter((s) => s.kind === 'lesson' && s.finishedAt === null)
       .sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
+  const catalog = itemCatalog.items;
+  const equipped = equippedItems(raw.inventory, catalog);
+  const wardItem = Object.values(equipped).find((i) => i?.perk.kind === 'streakWard') ?? null;
+  const wardRow = wardItem ? raw.inventory.find((r) => r.itemId === wardItem.id && r.equippedSlot) : undefined;
+  const cycle = currentCycle(raw.sessions, raw.settings, now);
+  const streakResult = cycleStreak(
+    raw.sessions,
+    raw.settings,
+    now,
+    wardRow ? { acquiredAt: wardRow.acquiredAt } : null,
+  );
+  const rank = rankForXp(xp);
   return {
     ...raw,
     views,
@@ -57,8 +96,23 @@ export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> 
     xp,
     francs: francBalance(raw.rewards),
     parcels: parcelCount(raw.rewards),
-    rank: rankForXp(xp),
+    rank,
     dueReviewCount: raw.cards.filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now).length,
     activeSession,
+    cycle,
+    streak: streakResult.streak,
+    wardCharged: wardRow ? streakResult.wardCharged : null,
+    traits: computeTraits({
+      views,
+      attempts: raw.attempts,
+      sessions: raw.sessions,
+      settings: raw.settings,
+      streak: streakResult.streak,
+      now,
+    }),
+    equipped,
+    ownedItemIds: new Set(raw.inventory.map((r) => r.itemId)),
+    closedCases: closedCases(raw.nodes, raw.rewards),
+    shop: shopStock(catalog, cycle.index, rank.rank),
   };
 }
