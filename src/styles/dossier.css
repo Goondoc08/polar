@@ -240,3 +240,7 @@ li.gear-line > .btn {
   min-height: var(--tap);
   align-self: flex-start;
 }
+
+.case-row .btn {
+  align-self: flex-start;
+}

@@ -67,6 +67,31 @@ describe('export / import', () => {
     expect((await db.rewards.get('r2'))!.amount).toBe(-40);
   });
 
+  it('round trips a conversation session with its note and card-less attempts', async () => {
+    await populate();
+    await db.sessions.add({
+      id: 'cv1', kind: 'conversation', startedAt: 800, finishedAt: 900, cardIds: [], nodeId: 'n2',
+      focusTag: null, score: 1, xpEarned: 10, francsEarned: 21, note: 'Good start. Watch the accents.',
+    });
+    await db.attempts.add({
+      id: 'a2', cardId: null, nodeId: 'n2', sessionId: 'cv1', source: 'conversation', shape: 'situation',
+      answer: 'un cafe', verdict: 'minor', corrected: 'un café', errorTags: ['spelling and accents'],
+      explanation: 'Accent.', createdAt: 810,
+    });
+    const before = await snapshot(db);
+    const file = JSON.parse(JSON.stringify(await exportAll(db, 0)));
+    await Promise.all(db.tables.map((t) => t.clear()));
+    await importAll(db, file);
+    expect(await snapshot(db)).toEqual(before);
+    expect((await db.sessions.get('cv1'))!.note).toBe('Good start. Watch the accents.');
+    expect((await db.attempts.get('a2'))!.cardId).toBeNull();
+    // A session without a note stays valid, and a note that is not text is rejected.
+    expect((await db.sessions.get('s1'))!.note).toBeUndefined();
+    const bad = JSON.parse(JSON.stringify(file));
+    bad.tables.sessions.find((s: { id: string }) => s.id === 'cv1').note = 7;
+    expect(() => parseExport(bad)).toThrow(/"note"/);
+  });
+
   it('a bad file rejects and leaves existing data intact', async () => {
     await populate();
     const before = await snapshot(db);

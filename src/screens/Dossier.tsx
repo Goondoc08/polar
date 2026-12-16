@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { openCases } from '../domain/cases';
 import { db } from '../db/db';
 import { describePerk } from '../domain/perks';
 import { weakestTrait } from '../domain/traits';
@@ -70,6 +72,7 @@ function TraitMeter({ value, label }: { value: number | null; label: string }) {
 
 export default function Dossier() {
   const { snapshot, error } = useSnapshot();
+  const navigate = useNavigate();
   const [sheet, setSheet] = useState<Sheeted | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [problem, setProblem] = useState('');
@@ -311,6 +314,8 @@ export default function Dossier() {
   const situations = snap.nodes.filter((n) => n.type === 'situation').length;
   const stillOpen = Math.max(0, situations - closed.length);
   const atTop = rank.xpForNext === 0;
+  const open = openCases(snap.nodes, snap.rewards);
+  const lockedIds = new Set(snap.views.filter((v) => v.status === 'locked').map((v) => v.node.id));
 
   function buyReason(item: CatalogItem): string | null {
     if (snap.ownedItemIds.has(item.id)) return 'Owned';
@@ -493,6 +498,36 @@ export default function Dossier() {
 
       <div className="rule" />
 
+      <section className="stack" aria-label="Open cases">
+        <h2>Open cases</h2>
+        {open.length === 0 ? (
+          <p className="muted">Every case is closed.</p>
+        ) : (
+          <ul className="plain-list">
+            {open.map((node) => {
+              const locked = lockedIds.has(node.id);
+              return (
+                <li key={node.id} className="case-row">
+                  <p id={`case-${node.id}`}>{node.canDo ?? node.title}</p>
+                  {locked && <p className="small muted">Locked. Practise the earlier stops first.</p>}
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={locked}
+                    aria-describedby={`case-${node.id}`}
+                    onClick={() => navigate(`/conversation/${node.id}`)}
+                  >
+                    Interview
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="rule" />
+
       <section className="stack" aria-label="Closed cases">
         <h2>Closed cases</h2>
         {closed.length === 0 ? (
@@ -501,8 +536,16 @@ export default function Dossier() {
           <ul className="plain-list">
             {closed.map(({ node, closedAt }) => (
               <li key={node.id} className="case-row">
-                <p>{node.canDo ?? node.title}</p>
+                <p id={`case-${node.id}`}>{node.canDo ?? node.title}</p>
                 <Stamp date={closedAt} />
+                <button
+                  type="button"
+                  className="btn"
+                  aria-describedby={`case-${node.id}`}
+                  onClick={() => navigate(`/conversation/${node.id}`)}
+                >
+                  Interview
+                </button>
               </li>
             ))}
           </ul>

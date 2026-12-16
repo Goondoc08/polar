@@ -30,9 +30,16 @@ describe('schemas', () => {
     expect(
       DebriefSchema.safeParse({
         summary: 's',
-        errors: [{ original: 'a', corrected: 'b', errorTags: ['nope'], explanation: 'c', severity: 'minor' }],
+        errors: [{ turn: 1, original: 'a', corrected: 'b', errorTags: ['nope'], explanation: 'c', severity: 'minor' }],
       }).success,
     ).toBe(false);
+  });
+
+  it('requires the learner turn on every debrief error', () => {
+    const error = { original: 'a', corrected: 'b', errorTags: ['word order'], explanation: 'c', severity: 'wrong' };
+    expect(DebriefSchema.safeParse({ summary: 's', errors: [{ turn: 2, ...error }] }).success).toBe(true);
+    expect(DebriefSchema.safeParse({ summary: 's', errors: [error] }).success).toBe(false);
+    expect(DebriefSchema.safeParse({ summary: 's', errors: [{ turn: '2', ...error }] }).success).toBe(false);
   });
 
   it('rejects a bad verdict and a bad severity', () => {
@@ -40,7 +47,7 @@ describe('schemas', () => {
     expect(
       DebriefSchema.safeParse({
         summary: 's',
-        errors: [{ original: 'a', corrected: 'b', errorTags: [], explanation: 'c', severity: 'bad' }],
+        errors: [{ turn: 1, original: 'a', corrected: 'b', errorTags: [], explanation: 'c', severity: 'bad' }],
       }).success,
     ).toBe(false);
   });

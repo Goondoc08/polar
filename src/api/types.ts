@@ -98,8 +98,11 @@ export interface DebriefRequest {
 }
 
 export interface DebriefError {
-  /** What the learner wrote. */
+  /** 1-based index of the learner turn the error is in (the learner's first message is turn 1). */
+  turn: number;
+  /** What the learner wrote in that turn. */
   original: string;
+  /** That whole turn with every error in it fixed, minimally. */
   corrected: string;
   errorTags: ErrorTag[];
   explanation: string;
@@ -107,7 +110,7 @@ export interface DebriefError {
 }
 
 export interface Debrief {
-  /** Two or three sentences in English on how the exchange went. */
+  /** Two sentences in English: how the exchange went, and what to work on. */
   summary: string;
   errors: DebriefError[];
 }

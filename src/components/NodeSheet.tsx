@@ -166,6 +166,11 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
               </button>
             </>
           )}
+          {node.type === 'situation' && !locked ? (
+            <button type="button" className="btn btn--block" onClick={() => navigate(`/conversation/${node.id}`)}>
+              Interview (role-play)
+            </button>
+          ) : null}
           <button type="button" className="btn btn--block" onClick={toggleMastery}>
             {manual ? 'Clear manual mastery' : 'Mark as mastered'}
           </button>

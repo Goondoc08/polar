@@ -53,6 +53,8 @@ export const DebriefSchema = z.object({
   summary: z.string(),
   errors: z.array(
     z.object({
+      /** 1-based index of the learner turn. */
+      turn: z.number(),
       original: z.string(),
       corrected: z.string(),
       errorTags: z.array(ErrorTagSchema),

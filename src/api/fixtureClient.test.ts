@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFixtureClient } from './fixtureClient';
-import type { NodeBrief } from './types';
+import type { ChatTurn, NodeBrief } from './types';
 
 const client = createFixtureClient();
 const node = (cefr: 'A1' | 'A2' | 'B1', type: NodeBrief['type'] = 'grammar'): NodeBrief => ({
@@ -119,10 +119,47 @@ describe('fixture placement, converse, debrief', () => {
       node: n, history: [{ role: 'partner', text: 'Bonjour !' }, { role: 'learner', text: 'Je voudrais un café, merci.' }],
     });
     expect(clean.errors).toEqual([]);
+    expect(clean.summary).toBeTruthy();
     const dirty = await client.debrief({
       node: n, history: [{ role: 'partner', text: 'Bonjour !' }, { role: 'learner', text: 'Café' }],
     });
     expect(dirty.errors).toHaveLength(1);
-    expect(dirty.errors[0]).toMatchObject({ original: 'Café', severity: 'minor', errorTags: ['vocabulary'] });
+    expect(dirty.errors[0]).toMatchObject({ turn: 1, original: 'Café', severity: 'minor', errorTags: ['vocabulary'] });
+  });
+
+  it('debrief restores missing accents on common words, per learner turn', async () => {
+    const n = node('A1', 'situation');
+    const d = await client.debrief({
+      node: n,
+      history: [
+        { role: 'partner', text: 'Bonjour !' },
+        { role: 'learner', text: 'Je voudrais un cafe, s’il vous plait.' },
+        { role: 'partner', text: 'Très bien.' },
+        { role: 'learner', text: 'Je voudrais aussi de l’eau, merci.' },
+        { role: 'partner', text: 'Voilà.' },
+        { role: 'learner', text: 'Voila, merci beaucoup.' },
+      ],
+    });
+    expect(d.errors).toEqual([
+      expect.objectContaining({ turn: 1, corrected: 'Je voudrais un café, s’il vous plaît.', errorTags: ['spelling and accents'], severity: 'minor' }),
+      expect.objectContaining({ turn: 3, corrected: 'Voilà, merci beaucoup.', errorTags: ['spelling and accents'] }),
+    ]);
+  });
+
+  it('plays a plausible five-turn scene for any case and closes politely', async () => {
+    const n = node('A2', 'situation');
+    const history: ChatTurn[] = [];
+    const seen = new Set<string>();
+    const open = await client.converse({ node: n, history, learnerTurnsLeft: 5 });
+    seen.add(open.reply);
+    for (let i = 1; i <= 5; i++) {
+      history.push({ role: 'partner', text: 'x' }, { role: 'learner', text: 'Je voudrais un café.' });
+      const r = await client.converse({ node: n, history, learnerTurnsLeft: 5 - i });
+      expect(r.reply && r.gloss).toBeTruthy();
+      if (i < 5) expect(r.reply).toContain('?');
+      else expect(r.reply).not.toContain('?');
+      seen.add(r.reply);
+    }
+    expect(seen.size).toBe(6);
   });
 });

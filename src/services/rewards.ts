@@ -253,11 +253,14 @@ export async function settleSession(
     async () => {
       const session = await db.sessions.get(sessionId);
       if (!session) return;
-      // Placement marks many nodes as mastered at once; that is a starting point, not an
-      // achievement, so it pays no mastery rewards. They are earned later through lessons.
-      if (session.kind !== 'placement') await grantNodeMasteryRewards(db, sessionId, now);
-      // Case closed and cycle rewards come before rank-ups: they can add XP that moves the rank.
-      await grantCaseClosedRewards(db, sessionId, now);
+      // Mastery and closed cases are earned through lessons only. Placement marks many nodes as
+      // mastered at once (a starting point, not an achievement), and a conversation adds no card
+      // evidence, so neither pays mastery or case rewards; they come later through lessons.
+      if (session.kind === 'lesson') {
+        await grantNodeMasteryRewards(db, sessionId, now);
+        // Case closed and cycle rewards come before rank-ups: they can add XP that moves the rank.
+        await grantCaseClosedRewards(db, sessionId, now);
+      }
       await grantCycleRewards(db, sessionId, now);
       await grantPerkBonuses(db, sessionId, now, catalog);
       await grantCleanSweep(db, sessionId, now, catalog);

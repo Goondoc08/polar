@@ -106,14 +106,52 @@ function gradeLocal(shape: ExerciseShape, answer: string, reference: string): Gr
   return { verdict: 'wrong', corrected: reference, errorTags: ['vocabulary'], explanation: EXPLAIN.wrong };
 }
 
+// A generic five-turn scene that fits any case: the fixture client only knows the node's title.
 const SCRIPT: Array<{ reply: string; gloss: string }> = [
   { reply: 'Bonjour ! Qu’est-ce que je peux faire pour vous ?', gloss: 'Hello! What can I do for you?' },
   { reply: 'Très bien. Et avec ça ?', gloss: 'Very good. Anything else with that?' },
   { reply: 'D’accord. Vous préférez payer par carte ou en espèces ?', gloss: 'Okay. Would you prefer to pay by card or in cash?' },
-  { reply: 'Parfait, je m’en occupe tout de suite.', gloss: "Perfect, I'll take care of it right away." },
-  { reply: 'Voilà, c’est prêt. Bonne journée !', gloss: "There you go, it's ready. Have a good day!" },
+  { reply: 'Parfait. Avez-vous besoin d’autre chose ?', gloss: 'Perfect. Do you need anything else?' },
+  { reply: 'Voilà, c’est prêt. Je peux vous aider pour autre chose ?', gloss: "There you go, it's ready. Can I help you with anything else?" },
 ];
 const CLOSING = { reply: 'Merci beaucoup, au revoir et à bientôt !', gloss: 'Thank you very much, goodbye and see you soon!' };
+
+/** Common words the demo debrief checks for missing accents: unaccented form to the right one. */
+const ACCENTED: Record<string, string> = {
+  cafe: 'café',
+  ete: 'été',
+  deja: 'déjà',
+  tres: 'très',
+  voila: 'voilà',
+  francais: 'français',
+  plait: 'plaît',
+  etre: 'être',
+  bientot: 'bientôt',
+  apres: 'après',
+  pres: 'près',
+  hotel: 'hôtel',
+  probleme: 'problème',
+  numero: 'numéro',
+  reserver: 'réserver',
+  reservation: 'réservation',
+  desole: 'désolé',
+  premiere: 'première',
+  ecole: 'école',
+  telephone: 'téléphone',
+  ca: 'ça',
+};
+
+/** Fixes the common unaccented words in a turn; returns the fixed text and whether anything changed. */
+function restoreAccents(text: string): { text: string; changed: boolean } {
+  let changed = false;
+  const fixed = text.replace(/[A-Za-z]+/g, (word) => {
+    const right = ACCENTED[word.toLowerCase()];
+    if (!right) return word;
+    changed = true;
+    return word[0] === word[0].toUpperCase() ? right[0].toUpperCase() + right.slice(1) : right;
+  });
+  return { text: fixed, changed };
+}
 
 function wordCount(s: string): number {
   return s.trim().split(/\s+/).filter(Boolean).length;
@@ -158,19 +196,35 @@ export function createFixtureClient(): LlmClient {
 
     async debrief(req) {
       const learner: ChatTurn[] = req.history.filter((t) => t.role === 'learner');
-      const errors: DebriefError[] = learner
-        .filter((t) => wordCount(t.text) < 3)
-        .map((t) => ({
-          original: t.text,
-          corrected: 'Je voudrais cela, s’il vous plaît.',
-          errorTags: ['vocabulary'],
-          explanation: 'Try answering in a full sentence.',
-          severity: 'minor' as const,
-        }));
+      const errors: DebriefError[] = [];
+      learner.forEach((t, i) => {
+        const turn = i + 1;
+        const { text, changed } = restoreAccents(t.text);
+        if (changed) {
+          errors.push({
+            turn,
+            original: t.text,
+            corrected: text,
+            errorTags: ['spelling and accents'],
+            explanation: 'Some words are missing their accents.',
+            severity: 'minor',
+          });
+        }
+        if (wordCount(t.text) < 3) {
+          errors.push({
+            turn,
+            original: t.text,
+            corrected: changed ? text : 'Je voudrais cela, s’il vous plaît.',
+            errorTags: ['vocabulary'],
+            explanation: 'Try answering in a full sentence.',
+            severity: 'minor',
+          });
+        }
+      });
       const result: Debrief = {
         summary: errors.length
-          ? 'You kept the scene going. A few of your replies were very short; try full sentences next time.'
-          : 'You held up your side of the scene well and stayed on topic. Keep it up.',
+          ? 'You kept the scene going. Watch the accents and try full sentences in your replies next time.'
+          : 'You held up your side of the scene well and stayed on topic. Keep it up with a different case.',
         errors,
       };
       return result;

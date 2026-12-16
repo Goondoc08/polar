@@ -16,6 +16,7 @@ import Settings from './screens/Settings';
 import { SessionScreen } from './screens/SessionScreen';
 import { SummaryScreen } from './screens/SummaryScreen';
 import { PlacementScreen } from './screens/PlacementScreen';
+import { ConversationScreen } from './screens/ConversationScreen';
 
 const OPEN_BEFORE_PLACEMENT = ['/welcome', '/placement', '/settings'];
 const TAB_PATHS = ['/', '/map', '/dossier', '/stats'];
@@ -56,6 +57,7 @@ function Shell() {
         <Route path="/welcome" element={<Welcome />} />
         <Route path="/placement" element={<PlacementScreen />} />
         <Route path="/session" element={<SessionScreen />} />
+        <Route path="/conversation/:nodeId" element={<ConversationScreen />} />
         <Route path="/summary/:sessionId" element={<SummaryScreen />} />
         <Route path="/map" element={<MapScreen />} />
         <Route path="/dossier" element={<Dossier />} />

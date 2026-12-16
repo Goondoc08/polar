@@ -391,7 +391,7 @@ export async function submitAnswer(
   }
 }
 
-const REASON: Record<'correct' | 'minor' | 'wrong', RewardReason> = {
+export const ANSWER_REASON: Record<'correct' | 'minor' | 'wrong', RewardReason> = {
   correct: 'answer_correct',
   minor: 'answer_minor',
   wrong: 'answer_wrong',
@@ -429,7 +429,7 @@ export async function applyGrade(
     const amounts = answerReward(grade.verdict);
     const base = {
       sessionId: attempt.sessionId,
-      reason: REASON[grade.verdict],
+      reason: ANSWER_REASON[grade.verdict],
       refId: attempt.id,
       createdAt: now,
     };

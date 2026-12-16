@@ -8,6 +8,7 @@ import { getSettings } from '../db/seed';
 import { REWARDS } from '../domain/constants';
 import { francWord, formatFrancs, SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
+import { getConversationDebrief, type ConversationDebrief } from '../services/conversation';
 import { getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
 import { SpeakButton } from '../components/SpeakButton';
@@ -26,7 +27,7 @@ function exerciseText(card: Card, attempt: Attempt | undefined): string {
   return attempt && attempt.verdict !== 'pending' ? card.reference : 'Listen and type what you hear.';
 }
 
-type Loaded = { ok: true; summary: SessionSummary } | { ok: false; message: string };
+type Loaded = { ok: true; summary: SessionSummary; debrief: ConversationDebrief | null } | { ok: false; message: string };
 
 export function SummaryScreen() {
   const { sessionId = '' } = useParams();
@@ -40,7 +41,9 @@ export function SummaryScreen() {
 
   const data = useLiveQuery<Loaded>(async () => {
     try {
-      return { ok: true, summary: await getSessionSummary(db, sessionId) };
+      const summary = await getSessionSummary(db, sessionId);
+      const debrief = summary.session.kind === 'conversation' ? await getConversationDebrief(db, sessionId) : null;
+      return { ok: true, summary, debrief };
     } catch (e) {
       return { ok: false, message: e instanceof Error ? e.message : 'Could not load this summary.' };
     }
@@ -67,6 +70,8 @@ export function SummaryScreen() {
   }
 
   const s = data.summary;
+  const debrief = data.debrief;
+  const caseNodeId = debrief ? s.session.nodeId : null;
 
   // One full-screen moment per rank-up, before the summary.
   const rankUp = s.rankUps[momentIdx];
@@ -149,7 +154,7 @@ export function SummaryScreen() {
       <section className="card stack" aria-label="Score">
         <p className="label">Score</p>
         <p className="sum-score" data-testid="score">
-          {s.correct} / {s.total}
+          {s.correct} / {debrief ? s.attempts.length : s.total}
         </p>
         <div className="sum-counts">
           <div>
@@ -214,6 +219,7 @@ export function SummaryScreen() {
         </div>
       </section>
 
+      {!debrief && (
       <section className="card stack" aria-label="Notes">
         {s.minor + s.wrong === 0 && s.pending === 0 ? (
           <p>No errors — clean sheet.</p>
@@ -233,6 +239,50 @@ export function SummaryScreen() {
           </div>
         )}
       </section>
+      )}
+
+      {debrief && (
+        <section className="card stack" aria-label="Debrief">
+          <h2>Debrief</h2>
+          {debrief.note && <p>{debrief.note}</p>}
+          {debrief.groups.length === 0 ? (
+            <p>A clean interview. Nothing to report.</p>
+          ) : (
+            debrief.groups.map((g) => (
+              <div key={g.tag ?? 'other'} className="stack">
+                <div className="row row--between">
+                  <h3>{g.tag ?? 'Other'}</h3>
+                  <span className="small muted">
+                    {g.entries.length} {g.entries.length === 1 ? 'error' : 'errors'}
+                  </span>
+                </div>
+                <ul className="plain-list">
+                  {g.entries.map((e) => (
+                    <li key={e.turn} className="deb-entry">
+                      <span className="label">Turn {e.turn}</span>
+                      <p lang="fr" className="deb-entry__line deb-entry__yours">
+                        {e.original}
+                      </p>
+                      {e.corrected.trim() && (
+                        <div className="row sum-item__french">
+                          <span lang="fr" className="sum-item__text">
+                            {e.corrected}
+                          </span>
+                          <SpeakButton text={e.corrected} voice={voice} label="Play the correct version" />
+                        </div>
+                      )}
+                      {e.explanation && <p className="small muted">{e.explanation}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+          <p className="small muted">
+            {debrief.cleanTurns} of {debrief.totalTurns} {debrief.totalTurns === 1 ? 'turn' : 'turns'} had no errors
+          </p>
+        </section>
+      )}
 
       {s.cards.length > 0 && (
         <section className="card stack" aria-label="Exercises">
@@ -272,17 +322,32 @@ export function SummaryScreen() {
       )}
 
       <div className="stack" style={{ marginTop: 'auto' }}>
-        <button type="button" className="btn btn--primary btn--big btn--block" onClick={() => navigate('/', { replace: true })}>
-          Done
-        </button>
-        {startError && (
-          <p role="alert" className="small">
-            {startError}
-          </p>
+        {debrief ? (
+          <>
+            <button type="button" className="btn btn--primary btn--big btn--block" onClick={() => navigate('/dossier', { replace: true })}>
+              Back to the dossier
+            </button>
+            {caseNodeId && (
+              <button type="button" className="btn btn--block" onClick={() => navigate(`/conversation/${caseNodeId}`, { replace: true })}>
+                Another interview
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn--primary btn--big btn--block" onClick={() => navigate('/', { replace: true })}>
+              Done
+            </button>
+            {startError && (
+              <p role="alert" className="small">
+                {startError}
+              </p>
+            )}
+            <button type="button" className="btn btn--block" disabled={starting} onClick={() => void another()}>
+              {starting ? 'Setting the scene…' : 'Another session'}
+            </button>
+          </>
         )}
-        <button type="button" className="btn btn--block" disabled={starting} onClick={() => void another()}>
-          {starting ? 'Setting the scene…' : 'Another session'}
-        </button>
       </div>
     </main>
   );

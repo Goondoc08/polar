@@ -51,6 +51,34 @@ describe('prompt builders', () => {
     expect(end.user).toContain('Learner: Merci');
   });
 
+  it('converse keeps the partner in character, in French, and never correcting', () => {
+    const mid = buildConversePrompt({ node, history: [{ role: 'learner', text: 'Un café' }], learnerTurnsLeft: 3 });
+    for (const s of ['Reply only in French', 'Never correct the learner', 'one or two short sentences', 'ends with a question', 'English meaning', node.cefr]) {
+      expect(mid.system.toLowerCase()).toContain(s.toLowerCase().replace('ends with', 'end with'));
+    }
+    expect(mid.system).toContain('3 turns left');
+    const end = buildConversePrompt({ node, history: [{ role: 'learner', text: 'Merci' }], learnerTurnsLeft: 0 });
+    expect(end.system).toContain('do not ask a question');
+  });
+
+  it('debrief asks for numbered learner turns, the fixed tags, and no invented errors', () => {
+    const { system, user } = buildDebriefPrompt({
+      node,
+      history: [
+        { role: 'partner', text: 'Bonjour !' },
+        { role: 'learner', text: 'Je suis allé' },
+        { role: 'partner', text: 'Et ensuite ?' },
+        { role: 'learner', text: 'Merci' },
+      ],
+    });
+    expect(user).toContain('Learner (turn 1): Je suis allé');
+    expect(user).toContain('Learner (turn 2): Merci');
+    expect(user).toContain('Partner: Et ensuite ?');
+    for (const s of ['"turn"', 'Do not invent errors', 'exactly two sentences', '"minor"', '"wrong"', 'spelling and accents', 'register (tu/vous)']) {
+      expect(system).toContain(s);
+    }
+  });
+
   it('debrief includes the conversation and the teaching note', () => {
     const { user } = buildDebriefPrompt({ node, history: [{ role: 'learner', text: 'Je suis allé' }] });
     expect(user).toContain('Use avoir for most verbs.');

@@ -127,6 +127,8 @@ export interface Session {
   score: number;
   xpEarned: number;
   francsEarned: number;
+  /** Conversations only: the model's two-sentence summary, kept so the debrief survives a reload. */
+  note?: string;
 }
 
 export type Currency = 'xp' | 'francs' | 'parcel';

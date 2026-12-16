@@ -381,3 +381,165 @@
   min-height: var(--tap);
   justify-content: space-between;
 }
+
+/* ---------- Conversation ---------- */
+
+/* A 100dvh column (from .xr-page): header, a transcript that takes the rest and scrolls, and a
+   composer of one fixed height, so nothing moves when messages arrive or the keyboard state changes. */
+.cv {
+  gap: var(--space-3);
+}
+
+.cv__top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cv__heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.cv__title {
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv__transcript {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-1) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cv__msg {
+  display: flex;
+  min-width: 0;
+}
+
+.cv__msg--partner {
+  justify-content: flex-start;
+}
+
+.cv__msg--learner {
+  justify-content: flex-end;
+}
+
+.cv__bubble {
+  max-width: 88%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv__bubble--learner {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--ink);
+  border: 1px solid var(--cream);
+  border-radius: var(--radius);
+  color: var(--cream);
+}
+
+.cv__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cv__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.cv__gloss-btn {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #5a5348;
+  font-size: 13px;
+  text-decoration: underline;
+  touch-action: manipulation;
+}
+
+.cv__gloss {
+  padding-bottom: var(--space-1);
+}
+
+.cv__wait {
+  letter-spacing: 0.2em;
+}
+
+.cv__problem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--cream-3);
+  border-radius: var(--radius);
+}
+
+.cv__composer {
+  flex: none;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cv__input-row {
+  display: flex;
+  gap: var(--space-2);
+  height: 72px;
+  min-width: 0;
+}
+
+.cv__field {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.cv__send {
+  flex: none;
+  height: 100%;
+  min-width: 84px;
+  padding: 0 var(--space-3);
+}
+
+/* Debrief on the summary screen */
+.deb-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--ink-3);
+}
+
+.deb-entry:last-child {
+  border-bottom: 0;
+}
+
+.deb-entry__line {
+  overflow-wrap: anywhere;
+}
+
+.deb-entry__yours {
+  color: var(--cream-2);
+}

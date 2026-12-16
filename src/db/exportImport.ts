@@ -61,7 +61,7 @@ function fields(spec: Record<string, (v: unknown) => boolean>): Check {
 const ROW_CHECKS: Partial<Record<(typeof TABLE_NAMES)[number], Check>> = {
   nodes: fields({ type: isStr, title: isStr }),
   cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: isNum }),
-  sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray }),
+  sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray, note: (v) => v === undefined || isStr(v) }),
   attempts: fields({ nodeId: isStr, sessionId: isStr, verdict: isStr, errorTags: Array.isArray }),
   rewards: fields({ currency: isStr, amount: isNum }),
   inventory: fields({ itemId: isStr, equippedSlot: (v) => v === null || (GEAR_SLOTS as readonly unknown[]).includes(v) }),
