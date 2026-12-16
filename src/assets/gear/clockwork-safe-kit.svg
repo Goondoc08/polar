@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <circle cx="18" cy="186" r="8" fill="currentColor"/>
+  <circle cx="18" cy="186" r="4" fill="var(--sil-bg, #14110f)"/>
+  <path d="M18 194 Q18 214 30 222" stroke="currentColor" stroke-width="3" fill="none"/>
+  <rect x="24" y="222" width="38" height="28" fill="currentColor"/>
+  <circle cx="36" cy="236" r="6" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="36" cy="236" r="2" fill="currentColor"/>
+  <rect x="56" y="230" width="4" height="8" fill="var(--sil-bg, #14110f)"/>
+</svg>

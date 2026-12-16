@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <circle cx="94" cy="132" r="6" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="106" cy="132" r="6" fill="var(--sil-accent, #9bc53d)"/>
+  <rect x="88" y="138" width="24" height="16" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="92" cy="146" r="2" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="98" cy="146" r="2" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="104" cy="146" r="2" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="110" cy="146" r="2" fill="var(--sil-bg, #14110f)"/>
+</svg>

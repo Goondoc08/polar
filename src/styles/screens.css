@@ -1,0 +1,183 @@
+/* Screen-specific styles. Tokens and shared classes live in base.css. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.detective {
+  position: relative;
+  color: var(--cream-2);
+  flex: none;
+}
+.detective__layer {
+  position: absolute;
+  inset: 0;
+}
+.detective__layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.toggle input {
+  width: 24px;
+  height: 24px;
+  margin: 12px 0 0;
+  accent-color: var(--cream);
+  flex: none;
+}
+.toggle > span {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) 0;
+  min-width: 0;
+}
+
+dl.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+dl.facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Welcome */
+.welcome__head h1 {
+  font-size: 40px;
+}
+.welcome__actions {
+  margin-top: auto;
+}
+.welcome__hint,
+.settings__hint {
+  display: block;
+}
+
+/* Home */
+.home__hero {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+}
+.home__figure {
+  flex: none;
+}
+.home__rank {
+  flex: 1;
+  gap: var(--space-2);
+}
+.home__rank h1 {
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+.home__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+.home__num {
+  font-family: var(--font-display);
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+.home__cycle:empty {
+  display: none;
+}
+.home__action {
+  margin-top: auto;
+}
+
+/* Map */
+.map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.map-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ink-3);
+  text-align: left;
+  color: var(--cream);
+}
+.map-row__glyph {
+  flex: none;
+  display: inline-flex;
+  color: var(--cream-2);
+}
+.map-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-row__title {
+  overflow-wrap: anywhere;
+}
+.map-row .bar {
+  height: 3px;
+}
+.map-row__band {
+  flex: none;
+  color: var(--cream-2);
+}
+
+/* Node sheet */
+.sheet h2 {
+  overflow-wrap: anywhere;
+}
+.sheet__status {
+  gap: var(--space-2);
+}
+.sheet__label-ink {
+  color: #5a5348;
+}
+.sheet__note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Settings */
+.settings .page-header h1 {
+  font-size: 24px;
+}
+.settings__file {
+  cursor: pointer;
+}
+.settings .row .input {
+  flex: 1;
+}

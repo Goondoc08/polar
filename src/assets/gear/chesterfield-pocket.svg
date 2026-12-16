@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M80 88 L120 88 L138 98 L152 226 L142 228 L134 150 L136 305 L64 305 L66 150 L58 228 L48 226 L62 98 Z" fill="currentColor"/>
+  <path d="M78 88 L96 88 L100 104 L104 88 L122 88 L128 104 L100 126 L72 104 Z" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <circle cx="100" cy="150" r="2.5" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="100" cy="172" r="2.5" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="100" cy="194" r="2.5" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="100" cy="216" r="2.5" fill="var(--sil-bg, #14110f)"/>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M64 46 Q60 12 100 12 Q140 12 136 46 Z" fill="currentColor"/>
+  <path d="M66 42 L60 64 Q66 70 74 62 L74 46 Z" fill="currentColor"/>
+  <path d="M134 42 L140 64 Q134 70 126 62 L126 46 Z" fill="currentColor"/>
+  <polygon points="128,36 138,30 141,36 130,44" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <path d="M100 14 Q96 30 100 46" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <path d="M68 42 Q100 50 132 42" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <circle cx="148" cy="226" r="5" fill="currentColor"/>
+  <circle cx="148" cy="226" r="2" fill="var(--sil-bg, #14110f)"/>
+  <line x1="148" y1="231" x2="148" y2="330" stroke="currentColor" stroke-width="3"/>
+  <circle cx="148" cy="284" r="2" fill="currentColor"/>
+  <polygon points="146.5,330 149.5,330 148,338" fill="currentColor"/>
+</svg>

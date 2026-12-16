@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="12" y="200" width="8" height="36" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <rect x="24" y="196" width="8" height="40" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <rect x="36" y="202" width="8" height="34" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <rect x="14" y="203" width="4" height="2" fill="var(--sil-bg, #14110f)"/>
+  <rect x="26" y="199" width="4" height="2" fill="var(--sil-bg, #14110f)"/>
+  <rect x="38" y="205" width="4" height="2" fill="var(--sil-bg, #14110f)"/>
+  <rect x="6" y="234" width="52" height="22" fill="currentColor"/>
+  <line x1="8" y1="240" x2="56" y2="240" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+</svg>

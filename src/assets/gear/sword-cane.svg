@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M146 214 V210 A12 12 0 0 1 170 210 V216 H164 V210 A6 6 0 0 0 152 210 V214 Z" fill="currentColor"/>
+  <rect x="146" y="212" width="5" height="88" fill="currentColor"/>
+  <line x1="144" y1="300" x2="153" y2="300" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <polygon points="146,300 151,300 150,334 148,339 147,334" fill="currentColor"/>
+</svg>

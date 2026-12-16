@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M62 44 Q58 14 100 12 Q142 14 138 44 Q100 48 62 44 Z" fill="currentColor"/>
+  <path d="M64 38 Q100 42 136 38" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <circle cx="130" cy="28" r="7" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="130" cy="28" r="4.5" fill="currentColor"/>
+</svg>

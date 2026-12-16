@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="6" y="226" width="52" height="26" fill="currentColor"/>
+  <rect x="10" y="230" width="36" height="18" fill="var(--sil-bg, #14110f)"/>
+  <polygon points="6,226 10,204 56,200 58,224" fill="currentColor"/>
+  <circle cx="20" cy="239" r="5" fill="currentColor"/>
+  <circle cx="20" cy="239" r="1.5" fill="var(--sil-bg, #14110f)"/>
+  <circle cx="40" cy="239" r="5" fill="currentColor"/>
+  <circle cx="40" cy="239" r="1.5" fill="var(--sil-bg, #14110f)"/>
+</svg>

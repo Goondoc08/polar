@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="146" y="222" width="4" height="104" fill="currentColor"/>
+  <circle cx="148" cy="214" r="9" fill="currentColor"/>
+  <circle cx="148" cy="214" r="3" fill="var(--sil-bg, #14110f)"/>
+  <ellipse cx="148" cy="262" rx="9" ry="12" fill="currentColor"/>
+  <line x1="141" y1="262" x2="155" y2="262" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <rect x="144" y="326" width="8" height="8" fill="currentColor"/>
+</svg>

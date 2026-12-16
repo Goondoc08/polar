@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M80 40 L80 16 Q90 12 100 18 Q110 12 120 16 L120 40 Z" fill="currentColor"/>
+  <path d="M58 40 Q100 34 142 40 L140 45 Q100 50 60 45 Z" fill="currentColor"/>
+  <rect x="80" y="34" width="40" height="5" fill="var(--sil-bg, #14110f)"/>
+</svg>

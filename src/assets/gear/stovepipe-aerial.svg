@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="80" y="12" width="40" height="28" fill="currentColor"/>
+  <rect x="58" y="38" width="84" height="8" fill="currentColor"/>
+  <rect x="80" y="30" width="40" height="5" fill="var(--sil-bg, #14110f)"/>
+  <rect x="99" y="0" width="2" height="12" fill="currentColor"/>
+  <rect x="92" y="4" width="16" height="2" fill="currentColor"/>
+  <rect x="95" y="8" width="10" height="2" fill="currentColor"/>
+</svg>

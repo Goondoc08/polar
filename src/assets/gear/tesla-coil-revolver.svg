@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <polygon points="144,236 156,234 162,266 150,270" fill="currentColor"/>
+  <polygon points="148,228 166,234 170,252 154,250" fill="currentColor"/>
+  <circle cx="160" cy="240" r="8" fill="currentColor"/>
+  <line x1="156" y1="236" x2="164" y2="244" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <path d="M170 250 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z M172 250 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 Z M176 255 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z M178 255 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 Z M182 260 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0 Z M184 260 a2 2 0 1 0 4 0 a2 2 0 1 0 -4 0 Z" fill="currentColor" fill-rule="evenodd"/>
+  <circle cx="191" cy="266" r="6" fill="currentColor"/>
+  <path d="M180 226 L186 230 L182 234 L188 238" stroke="currentColor" stroke-width="3" fill="none"/>
+  <path d="M184 276 L189 280 L185 284 L190 288" stroke="currentColor" stroke-width="3" fill="none"/>
+</svg>

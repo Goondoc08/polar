@@ -1,0 +1,464 @@
+/* Polar design tokens and base styles.
+   Two tones (ink, paper cream) plus absinthe green as the single accent,
+   used only for rewards and progress. */
+
+:root {
+  --ink: #14110f;
+  --ink-2: #1f1b18; /* raised surface on ink */
+  --ink-3: #2c2622; /* borders, tracks */
+  --cream: #efe6d2;
+  --cream-2: #cfc6b2; /* secondary text on ink */
+  --cream-3: #8f887a; /* muted text, disabled */
+  --absinthe: #9bc53d;
+  --absinthe-dim: #5d7a22;
+
+  --font-display: 'Limelight', 'Poiret One', Georgia, serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius: 2px; /* deco: nearly square corners */
+  --tap: 48px; /* minimum touch target */
+  --tabbar-h: 60px;
+  --page-max: 520px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+h1,
+h2,
+h3,
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+h1 {
+  font-size: 28px;
+}
+h2 {
+  font-size: 20px;
+}
+h3 {
+  font-size: 16px;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--absinthe);
+  outline-offset: 2px;
+}
+
+/* ---------- Layout ---------- */
+
+.app {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--page-max);
+  margin: 0 auto;
+}
+
+.page {
+  flex: 1;
+  padding: var(--space-4);
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+  padding-bottom: calc(var(--tabbar-h) + var(--space-5) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.page--no-tabs {
+  padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.row--between {
+  justify-content: space-between;
+}
+
+.muted {
+  color: var(--cream-2);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.label {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--cream-2);
+}
+
+.accent {
+  color: var(--absinthe);
+}
+
+/* ---------- Surfaces ---------- */
+
+.card {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+/* Paper card: cream surface with ink text, for the thing being read. */
+.paper {
+  background: var(--cream);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.paper .muted {
+  color: #5a5348;
+}
+
+/* Deco double rule */
+.rule {
+  height: 5px;
+  border-top: 1px solid var(--cream-3);
+  border-bottom: 1px solid var(--cream-3);
+  opacity: 0.6;
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  background: transparent;
+  border: 1px solid var(--cream);
+  border-radius: var(--radius);
+  color: var(--cream);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.btn:disabled {
+  border-color: var(--ink-3);
+  color: var(--cream-3);
+  cursor: default;
+}
+
+.btn--primary {
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.btn--primary:disabled {
+  background: var(--ink-3);
+  color: var(--cream-3);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn--big {
+  min-height: 60px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+
+.btn--quiet {
+  border-color: transparent;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--cream-2);
+}
+
+.paper .btn {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: inherit;
+}
+
+/* ---------- Forms ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  background: var(--ink-2);
+  border: 1px solid var(--cream-3);
+  border-radius: var(--radius);
+  color: var(--cream);
+  font-size: 16px; /* 16px stops mobile browsers zooming on focus */
+}
+
+.textarea {
+  resize: none;
+  line-height: 1.4;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--cream-3);
+}
+
+/* ---------- Progress ---------- */
+
+.bar {
+  height: 6px;
+  background: var(--ink-3);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--absinthe);
+  transition: width 240ms ease;
+}
+
+.pips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pip {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--cream-2);
+  transform: rotate(45deg);
+  margin: 3px;
+}
+
+.pip--on {
+  background: var(--absinthe);
+  border-color: var(--absinthe);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* ---------- Tab bar ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  background: var(--ink);
+  border-top: 1px solid var(--ink-3);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar__inner {
+  display: flex;
+  width: 100%;
+  max-width: var(--page-max);
+}
+
+.tabbar a {
+  flex: 1;
+  height: var(--tabbar-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--cream-3);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.tabbar a.active {
+  color: var(--cream);
+}
+
+.tabbar a.active::after {
+  content: '';
+  width: 18px;
+  height: 2px;
+  background: var(--absinthe);
+}
+
+/* ---------- States ---------- */
+
+.state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  text-align: center;
+  padding: var(--space-5) var(--space-4);
+  color: var(--cream-2);
+}
+
+.state--error {
+  color: var(--cream);
+}
+
+/* Full-screen moment (rank-up, parcel, case closed) */
+.moment {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  text-align: center;
+}
+
+/* Bottom sheet */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: var(--page-max);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--ink-2);
+  border-top: 1px solid var(--cream-3);
+  padding: var(--space-4);
+  padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

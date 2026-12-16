@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M80 88 L120 88 L138 98 L152 226 L142 228 L138 150 L154 320 L46 320 L62 150 L58 228 L48 226 L62 98 Z" fill="currentColor"/>
+  <polygon points="92,88 108,88 118,320 82,320" fill="var(--sil-bg, #14110f)"/>
+  <rect x="94" y="120" width="12" height="8" fill="currentColor"/>
+  <rect x="94" y="138" width="12" height="8" fill="currentColor"/>
+  <rect x="94" y="156" width="12" height="8" fill="currentColor"/>
+  <rect x="94" y="174" width="12" height="8" fill="currentColor"/>
+  <rect x="94" y="192" width="12" height="8" fill="currentColor"/>
+  <rect x="94" y="210" width="12" height="8" fill="currentColor"/>
+</svg>

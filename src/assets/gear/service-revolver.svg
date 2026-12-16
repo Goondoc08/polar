@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <polygon points="144,236 156,234 164,266 152,272" fill="currentColor"/>
+  <polygon points="150,228 164,226 188,242 190,252 164,250 154,246" fill="currentColor"/>
+  <circle cx="164" cy="244" r="9" fill="currentColor"/>
+  <line x1="158" y1="240" x2="170" y2="248" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <polygon points="176,242 196,254 194,262 174,250" fill="currentColor"/>
+  <line x1="180" y1="250" x2="192" y2="257" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+  <path d="M158 252 Q162 266 170 258" stroke="currentColor" stroke-width="3" fill="none"/>
+</svg>

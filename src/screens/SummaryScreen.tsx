@@ -1,0 +1,158 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { getLlmClient } from '../api';
+import { ErrorState, Loading } from '../components/States';
+import { db } from '../db/db';
+import { getSettings } from '../db/seed';
+import { REWARDS } from '../domain/constants';
+import { getSessionSummary, gradePending, type SessionSummary } from '../services/session';
+import './../styles/session.css';
+
+type Loaded = { ok: true; summary: SessionSummary } | { ok: false; message: string };
+
+export function SummaryScreen() {
+  const { sessionId = '' } = useParams();
+  const navigate = useNavigate();
+  const [retry, setRetry] = useState(0);
+  const [momentIdx, setMomentIdx] = useState(0);
+  const [grading, setGrading] = useState(false);
+  const [gradeNote, setGradeNote] = useState<string | null>(null);
+
+  const data = useLiveQuery<Loaded>(async () => {
+    try {
+      return { ok: true, summary: await getSessionSummary(db, sessionId) };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : 'Could not load this summary.' };
+    }
+  }, [sessionId, retry]);
+
+  if (!data) {
+    return (
+      <main className="page page--no-tabs">
+        <Loading label="Opening the file…" />
+      </main>
+    );
+  }
+  if (!data.ok) {
+    return (
+      <main className="page page--no-tabs">
+        <ErrorState message={data.message} onRetry={() => setRetry((n) => n + 1)} />
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/')}>
+          Back to Home
+        </button>
+      </main>
+    );
+  }
+
+  const s = data.summary;
+
+  // One full-screen moment per rank-up, before the summary.
+  const rankUp = s.rankUps[momentIdx];
+  if (rankUp) {
+    return (
+      <button type="button" className="moment moment--tap" onClick={() => setMomentIdx((i) => i + 1)}>
+        <span className="label">New rank</span>
+        <span className="label">Rank {rankUp.rank}</span>
+        <span className="moment__rank">{rankUp.title}</span>
+        <span className="moment__bonus">+{REWARDS.rankUp.francs} francs</span>
+        <span className="small muted">Tap to continue</span>
+      </button>
+    );
+  }
+  // MOMENT SLOT (next phase): parcel moments (s.parcels) and case-closed moments (s.closedCases)
+  // are shown here, in that order, using the same `.moment` pattern as the rank-up above.
+
+  async function gradeNow() {
+    setGrading(true);
+    setGradeNote(null);
+    try {
+      const settings = await getSettings(db);
+      const r = await gradePending(db, getLlmClient(settings), Date.now());
+      if (r.remaining > 0) setGradeNote('Still no connection. They will be graded when you are back online.');
+    } catch (e) {
+      setGradeNote(e instanceof Error ? e.message : 'Could not grade right now.');
+    } finally {
+      setGrading(false);
+    }
+  }
+
+  return (
+    <main className="page page--no-tabs">
+      <header className="page-header">
+        <h2>Case report</h2>
+      </header>
+
+      <section className="card stack" aria-label="Score">
+        <p className="label">Score</p>
+        <p className="sum-score" data-testid="score">
+          {s.correct} / {s.total}
+        </p>
+        <div className="sum-counts">
+          <div>
+            <strong>{s.correct}</strong>
+            <span className="small muted">Correct</span>
+          </div>
+          <div>
+            <strong>{s.minor}</strong>
+            <span className="small muted">Almost</span>
+          </div>
+          <div>
+            <strong>{s.wrong}</strong>
+            <span className="small muted">Not quite</span>
+          </div>
+        </div>
+        {s.pending > 0 && (
+          <div className="stack">
+            <p>
+              {s.pending === 1 ? '1 answer is' : `${s.pending} answers are`} waiting to be graded
+            </p>
+            <button type="button" className="btn" onClick={() => void gradeNow()} disabled={grading}>
+              {grading ? 'Grading…' : 'Grade now'}
+            </button>
+            {gradeNote && (
+              <p className="small muted" role="status">
+                {gradeNote}
+              </p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="card stack" aria-label="Rewards">
+        <p className="label">Earned</p>
+        <div className="sum-rewards">
+          <p className="accent">
+            <strong data-testid="xp">+{s.xp}</strong> XP
+          </p>
+          <p className="accent">
+            <strong data-testid="francs">+{s.francs}</strong> francs
+          </p>
+        </div>
+      </section>
+
+      <section className="card stack" aria-label="Notes">
+        <p>{s.topErrorTag ? `Most missed: ${s.topErrorTag}` : s.pending > 0 ? 'Waiting on the grader.' : 'No errors — clean sheet.'}</p>
+        {s.masteredNodes.length > 0 && (
+          <div className="stack">
+            <p className="label">Newly mastered</p>
+            <ul className="stack" style={{ margin: 0, paddingLeft: 'var(--space-4)' }}>
+              {s.masteredNodes.map((n) => (
+                <li key={n.id}>{n.title}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <div className="stack" style={{ marginTop: 'auto' }}>
+        <button type="button" className="btn btn--primary btn--big btn--block" onClick={() => navigate('/', { replace: true })}>
+          Done
+        </button>
+        <button type="button" className="btn btn--block" onClick={() => navigate('/', { replace: true })}>
+          Another session
+        </button>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,61 @@
+// All French audio goes through speakFrench(). To move to a paid voice service later,
+// replace the body of this one function; nothing else in the app touches speechSynthesis.
+
+export interface SpeakOptions {
+  /** speechSynthesis voice name; '' or undefined picks the first French voice. */
+  voice?: string;
+  /** 1 is normal speed. */
+  rate?: number;
+}
+
+function synth(): SpeechSynthesis | null {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+}
+
+export function isSpeechAvailable(): boolean {
+  return synth() !== null;
+}
+
+/** French voices the browser offers. May be empty until the browser has loaded its voice list. */
+export function listFrenchVoices(): SpeechSynthesisVoice[] {
+  const s = synth();
+  if (!s) return [];
+  return s.getVoices().filter((v) => v.lang.toLowerCase().startsWith('fr'));
+}
+
+/** Calls back whenever the browser's voice list changes (it loads asynchronously on Android). */
+export function onVoicesChanged(cb: () => void): () => void {
+  const s = synth();
+  if (!s || typeof s.addEventListener !== 'function') return () => {};
+  s.addEventListener('voiceschanged', cb);
+  return () => s.removeEventListener('voiceschanged', cb);
+}
+
+/** Speak French text. Resolves when speech ends, is cancelled, or is unavailable. Never throws. */
+export function speakFrench(text: string, options: SpeakOptions = {}): Promise<void> {
+  const s = synth();
+  if (!s || !text.trim()) return Promise.resolve();
+  return new Promise((resolve) => {
+    try {
+      s.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'fr-FR';
+      u.rate = options.rate ?? 0.95;
+      const voices = listFrenchVoices();
+      const chosen = (options.voice && voices.find((v) => v.name === options.voice)) || voices[0];
+      if (chosen) {
+        u.voice = chosen;
+        u.lang = chosen.lang;
+      }
+      u.onend = () => resolve();
+      u.onerror = () => resolve();
+      s.speak(u);
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export function stopSpeaking(): void {
+  synth()?.cancel();
+}

@@ -1,8 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@fontsource/limelight';
+import './styles/base.css';
+import './styles/screens.css';
+import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <p>Polar</p>
+    <App />
   </StrictMode>,
 );

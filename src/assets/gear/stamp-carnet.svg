@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="88" y="124" width="24" height="32" fill="var(--sil-accent, #9bc53d)"/>
+  <rect x="94" y="128" width="12" height="12" fill="var(--sil-bg, #14110f)"/>
+  <rect x="94" y="144" width="12" height="12" fill="var(--sil-bg, #14110f)"/>
+  <line x1="89" y1="124" x2="89" y2="156" stroke="var(--sil-bg, #14110f)" stroke-width="2" stroke-dasharray="2 2"/>
+</svg>

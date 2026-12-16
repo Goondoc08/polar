@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M79 40 L79 22 Q79 8 100 8 Q121 8 121 22 L121 40 Z" fill="currentColor"/>
+  <path d="M60 40 Q100 35 140 40 Q143 43 138 46 Q100 42 62 46 Q58 43 60 40 Z" fill="currentColor"/>
+  <rect x="79" y="32" width="42" height="4" fill="var(--sil-bg, #14110f)"/>
+  <path d="M90 14 Q86 22 88 30" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+</svg>

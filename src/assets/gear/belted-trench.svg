@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M80 88 L120 88 L138 98 L152 226 L142 228 L138 150 L144 310 L56 310 L62 150 L58 228 L48 226 L62 98 Z" fill="currentColor"/>
+  <path d="M80 88 L100 136 L120 88" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <path d="M70 240 L88 246 M130 240 L112 246" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <rect x="63" y="197" width="74" height="6" fill="var(--sil-bg, #14110f)"/>
+  <rect x="96" y="195" width="8" height="10" fill="currentColor" stroke="var(--sil-bg, #14110f)" stroke-width="2"/>
+</svg>

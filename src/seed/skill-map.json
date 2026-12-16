@@ -1,1 +1,330 @@
-{ "version": 1, "lines": [], "nodes": [] }
+{
+  "version": 1,
+  "lines": [
+    { "id": "verbes", "name": "Verbes", "type": "grammar" },
+    { "id": "temps", "name": "Passé et futur", "type": "grammar" },
+    { "id": "pronoms", "name": "Pronoms", "type": "grammar" },
+    { "id": "phrases", "name": "Phrases", "type": "grammar" },
+    { "id": "mots-jour", "name": "Mots du jour", "type": "vocabulary" },
+    { "id": "mots-voyage", "name": "Mots du voyage", "type": "vocabulary" },
+    { "id": "sit-vif", "name": "Sur le vif", "type": "situation" },
+    { "id": "sit-route", "name": "En route", "type": "situation" }
+  ],
+  "nodes": [
+    {
+      "id": "etre-avoir", "type": "grammar", "title": "Être and avoir", "cefr": "A1", "line": "verbes", "prereqIds": [],
+      "teachingNote": "Être (to be) and avoir (to have) are irregular and power everything else: je suis, tu es, il est, nous sommes, vous êtes, ils sont; j'ai, tu as, il a, nous avons, vous avez, ils ont. Être gives identity and state (Elle est fatiguée, she is tired); avoir gives possession and age (J'ai vingt ans, I am twenty). Common English-speaker mistake: using être for age, hunger, thirst and temperature. French uses avoir: J'ai faim (I am hungry), J'ai froid (I am cold), never je suis faim."
+    },
+    {
+      "id": "verbes-er", "type": "grammar", "title": "Regular -er verbs", "cefr": "A1", "line": "verbes", "prereqIds": [],
+      "teachingNote": "Regular -er verbs, the largest group, drop -er and add -e, -es, -e, -ons, -ez, -ent. Parler gives je parle, tu parles, nous parlons, vous parlez, ils parlent (the -ent is silent). Je becomes j' before a vowel or mute h: j'habite, j'aime. Examples: Nous mangeons au restaurant (we eat at the restaurant); Elle travaille à Lyon. Spelling tweaks: nous mangeons keeps the soft g. Common mistake: translating I am speaking as je suis parlant. French has one present tense: je parle covers both I speak and I am speaking."
+    },
+    {
+      "id": "aller-venir", "type": "grammar", "title": "Aller and venir, with à and de", "cefr": "A1", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "Aller (to go) and venir (to come) are irregular: je vais, tu vas, il va, nous allons, vous allez, ils vont; je viens, tu viens, il vient, nous venons, vous venez, ils viennent. After aller, the preposition à merges with the article: à + le = au, à + les = aux (Je vais au musée; Elle va à la gare). Venir takes de for origin: Je viens de Boston. Common mistake: writing à le instead of au, or leaving out the preposition (je vais la gare)."
+    },
+    {
+      "id": "faire-prendre", "type": "grammar", "title": "Faire and prendre", "cefr": "A1", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "Faire (to do, make) and prendre (to take) are very frequent irregular verbs. Faire: je fais, tu fais, il fait, nous faisons, vous faites, ils font. Prendre: je prends, il prend, nous prenons, vous prenez, ils prennent (also comprendre, apprendre). Faire appears in weather and activities: Il fait beau (it is nice out), Je fais du sport. Prendre covers food and transport: Je prends un café; On prend le train. Common mistake: regularising the forms, saying vous faisez instead of vous faites, or ils prendent instead of ils prennent."
+    },
+    {
+      "id": "vouloir-pouvoir", "type": "grammar", "title": "Vouloir, pouvoir, devoir", "cefr": "A1", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "Vouloir (to want), pouvoir (can, may) and devoir (must, have to) are followed directly by an infinitive: je veux, tu peux, il doit; nous voulons, pouvons, devons; ils veulent, peuvent, doivent. For polite requests use je voudrais (I would like) and pouvez-vous...? (can you...?): Je voudrais un café; Pouvez-vous répéter, s'il vous plaît? Common mistake: saying je veux un café to a stranger, which sounds blunt, or inserting a preposition: je peux de parler instead of je peux parler."
+    },
+    {
+      "id": "verbes-ir-re", "type": "grammar", "title": "Regular -ir and -re verbs", "cefr": "A2", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "Regular -ir verbs like finir and choisir take -is, -is, -it, -issons, -issez, -issent (nous finissons). Regular -re verbs like attendre, vendre and répondre take -s, -s, nothing, -ons, -ez, -ent (il attend, nous vendons). Many other -ir verbs are irregular (partir: je pars; dormir: je dors; sortir: je sors). Examples: J'attends le bus (I am waiting for the bus); Il choisit un plat (he chooses a dish). Common mistake: adding pour after attendre (j'attends pour le bus); attendre already means to wait for."
+    },
+    {
+      "id": "verbes-reflexifs", "type": "grammar", "title": "Reflexive verbs", "cefr": "A2", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "Reflexive verbs carry a pronoun matching the subject: je me, tu te, il se, nous nous, vous vous, ils se. The pronoun sits before the verb and elides before a vowel: Je m'appelle Marc (my name is Marc); Nous nous levons à sept heures (we get up at seven); Elle ne se repose pas. Many describe daily routine: se réveiller, se laver, se coucher. Common mistake: dropping the pronoun (je lève instead of je me lève) or saying mon nom est instead of je m'appelle."
+    },
+    {
+      "id": "imperatif", "type": "grammar", "title": "The imperative", "cefr": "A2", "line": "verbes", "prereqIds": ["verbes-er"],
+      "teachingNote": "The imperative gives commands, directions and invitations, with no subject pronoun. Vous form (polite or plural): Tournez à gauche (turn left); Prenez la deuxième rue; Excusez-moi. Tu form of -er verbs drops the -s: Mange! Parle! Nous form means let's: Allons-y! Negative wraps the verb: N'oubliez pas; Ne tournez pas. Être and avoir are irregular: sois, soyez; aie, ayez. Common mistake: keeping the -s on tu forms of -er verbs (tu parles becomes parle) or using tu commands with strangers."
+    },
+    {
+      "id": "savoir-connaitre", "type": "grammar", "title": "Savoir vs connaître", "cefr": "A2", "line": "verbes", "prereqIds": ["vouloir-pouvoir"],
+      "teachingNote": "Savoir means to know facts or know how to do something; connaître means to be familiar with people, places and things. Savoir: je sais, tu sais, il sait, nous savons, vous savez, ils savent. Connaître: je connais, il connaît, nous connaissons, ils connaissent. Examples: Je sais nager (I know how to swim); Je ne sais pas où est la gare; Tu connais ce restaurant? (do you know this restaurant?). Common mistake: using one verb for English to know, such as je sais Paris instead of je connais Paris."
+    },
+    {
+      "id": "subjonctif-il-faut-que", "type": "grammar", "title": "Subjunctive after il faut que", "cefr": "B1", "line": "verbes", "prereqIds": ["verbes-ir-re", "vouloir-pouvoir"],
+      "teachingNote": "The subjonctif follows necessity, wish, emotion and doubt: il faut que, je veux que, il est important que, bien que. Form: take the ils present stem and add -e, -es, -e, -ions, -iez, -ent. Il faut que tu partes (you must leave); Je veux que vous veniez (I want you to come). Key irregulars: être (que je sois), avoir (que j'aie), aller (que j'aille), faire (que je fasse). Common mistake: using the indicative after que, saying il faut que je vais instead of il faut que j'aille."
+    },
+    {
+      "id": "futur-proche", "type": "grammar", "title": "Futur proche (aller + infinitive)", "cefr": "A1", "line": "temps", "prereqIds": ["aller-venir"],
+      "teachingNote": "The futur proche expresses near plans and is the normal spoken future: conjugated aller + infinitive. Je vais manger (I am going to eat); Nous allons visiter le musée demain; Ils vont arriver à huit heures. Negation wraps aller: Je ne vais pas dormir. Useful time words: ce soir, demain, la semaine prochaine. Common mistake: inserting à before the infinitive (je vais à manger) or dropping aller and using only the infinitive (je manger)."
+    },
+    {
+      "id": "passe-compose-avoir", "type": "grammar", "title": "Passé composé with avoir", "cefr": "A1", "line": "temps", "prereqIds": ["etre-avoir"],
+      "teachingNote": "The passé composé, for completed past actions, is avoir in the present plus a past participle. Regular participles: -er gives -é (mangé), -ir gives -i (fini), -re gives -u (vendu). Common irregulars: fait, pris, eu, été, vu, dit, écrit, mis, bu. Examples: J'ai mangé une pizza; Nous avons visité le Louvre; Elle n'a pas compris (negation wraps avoir). Common mistake: looking for an equivalent of did. Did you eat? is simply Tu as mangé?, and the one French past form covers I ate and I have eaten."
+    },
+    {
+      "id": "passe-compose-etre", "type": "grammar", "title": "Passé composé with être", "cefr": "A2", "line": "temps", "prereqIds": ["passe-compose-avoir"],
+      "teachingNote": "About seventeen verbs of movement or change of state take être, not avoir: aller, venir, arriver, partir, entrer, sortir, monter, descendre, rester, tomber, naître, mourir, devenir, retourner, rentrer. All reflexive verbs do too. The participle agrees with the subject: Elle est allée à Paris; Nous sommes arrivés tard (masculine group); Elles se sont levées. Common mistake: using avoir (j'ai allé instead of je suis allé), or forgetting agreement, as in elle est parti instead of elle est partie."
+    },
+    {
+      "id": "depuis-pendant-il-y-a", "type": "grammar", "title": "Depuis, pendant, il y a", "cefr": "A2", "line": "temps", "prereqIds": ["passe-compose-avoir"],
+      "teachingNote": "Three time markers. Depuis + present tense: something begun in the past and still true: J'apprends le français depuis un an (I have been learning French for a year). Pendant + duration: how long a finished action lasted: J'ai habité à Lyon pendant deux ans. Il y a + duration: how long ago: Il est arrivé il y a une heure (he arrived an hour ago). Common mistake: using the passé composé after depuis (j'ai habité ici depuis deux ans) or translating ago as depuis."
+    },
+    {
+      "id": "imparfait", "type": "grammar", "title": "The imparfait", "cefr": "A2", "line": "temps", "prereqIds": ["etre-avoir"],
+      "teachingNote": "The imparfait describes background, habits and states in the past, with no stated start or end. Form: take the nous present stem, drop -ons, add -ais, -ais, -ait, -ions, -iez, -aient (nous mangeons gives je mangeais). Être is the only irregular stem: j'étais, il était. Examples: Quand j'étais petit, j'habitais à Boston; Il pleuvait (it was raining). Common mistake: using the imparfait for a single completed event, or forgetting that je étais must elide to j'étais."
+    },
+    {
+      "id": "conditionnel-politesse", "type": "grammar", "title": "Conditionnel for politeness", "cefr": "A2", "line": "temps", "prereqIds": ["vouloir-pouvoir"],
+      "teachingNote": "The conditional softens requests, offers and advice. Form: future stem + imparfait endings (-ais, -ais, -ait, -ions, -iez, -aient): je voudrais, je pourrais, tu devrais, il faudrait, ce serait. Examples: Je voudrais une table pour deux (I would like a table for two); Pourriez-vous m'aider? (could you help me?); Vous devriez essayer ce plat. Common mistake: using je veux or pouvez-vous when a softer je voudrais or pourriez-vous is expected, and using would for past habits (that is the imparfait)."
+    },
+    {
+      "id": "futur-simple", "type": "grammar", "title": "Futur simple", "cefr": "B1", "line": "temps", "prereqIds": ["futur-proche"],
+      "teachingNote": "The futur simple is used for formal, distant or promised future. Form: infinitive (final -e dropped from -re verbs) + -ai, -as, -a, -ons, -ez, -ont: je parlerai, il finira, nous prendrons. Irregular stems: être ser-, avoir aur-, aller ir-, faire fer-, pouvoir pourr-, venir viendr-, voir verr-. Examples: Demain, il fera beau; Je vous appellerai. Common mistake: using the present after quand for a future event; French needs the future: quand je serai à Paris (when I am in Paris)."
+    },
+    {
+      "id": "imparfait-vs-passe-compose", "type": "grammar", "title": "Imparfait vs passé composé", "cefr": "B1", "line": "temps", "prereqIds": ["imparfait", "passe-compose-etre"],
+      "teachingNote": "Use the imparfait for scene-setting, habits and ongoing states, and the passé composé for completed events or interruptions. Il pleuvait quand je suis sorti (it was raining when I went out); Je lisais quand le téléphone a sonné. Signals: souvent, d'habitude, toujours suggest imparfait; soudain, hier, une fois, tout à coup suggest passé composé. Common mistake: using one tense for a whole story, or saying j'ai été fatigué for a state in progress when j'étais fatigué is needed."
+    },
+    {
+      "id": "si-clauses", "type": "grammar", "title": "Si clauses", "cefr": "B1", "line": "temps", "prereqIds": ["futur-simple", "conditionnel-politesse"],
+      "teachingNote": "Si clauses express conditions. Likely: si + present, then present, futur or imperative: Si tu viens, nous mangerons ensemble (if you come, we will eat together). Hypothetical: si + imparfait, then conditionnel: Si j'avais le temps, je visiterais Marseille. Si becomes s' before il and ils: s'il pleut. Never put a futur or conditionnel directly after si. Common mistake: copying English if I will or if I would patterns, saying si je serai or si j'aurais."
+    },
+    {
+      "id": "plus-que-parfait", "type": "grammar", "title": "Plus-que-parfait", "cefr": "B1", "line": "temps", "prereqIds": ["passe-compose-etre", "imparfait"],
+      "teachingNote": "The plus-que-parfait is the had-done tense: imparfait of avoir or être + past participle. It marks an event earlier than another past event: Quand je suis arrivé, le train était déjà parti (the train had already left); J'avais mangé avant de sortir. Auxiliary choice and agreement follow the passé composé: elle était arrivée. Common mistake: using the passé composé for the earlier event (le train est déjà parti), which blurs the order, or mixing up avoir and être."
+    },
+    {
+      "id": "pronoms-sujets", "type": "grammar", "title": "Subject pronouns, tu vs vous", "cefr": "A1", "line": "pronoms", "prereqIds": [],
+      "teachingNote": "Subject pronouns: je, tu, il, elle, on, nous, vous, ils, elles. Je becomes j' before a vowel. Tu is informal (friends, family, children); vous is for one stranger and for any plural. On means we in speech: On mange? (shall we eat?). Il and elle also stand for things: la gare becomes elle. Ils covers mixed groups. Common mistake: using tu with shopkeepers, officials or older strangers, or leaving out the subject pronoun, which French always requires: Il parle anglais, not Parle anglais."
+    },
+    {
+      "id": "possessifs", "type": "grammar", "title": "Possessive adjectives", "cefr": "A1", "line": "pronoms", "prereqIds": [],
+      "teachingNote": "Possessive adjectives agree with the thing owned, not the owner: mon/ma/mes, ton/ta/tes, son/sa/ses, notre/nos, votre/vos, leur/leurs. Before a vowel use mon, ton, son even with feminine nouns: mon amie, ton école. Examples: C'est ma valise (it is my suitcase); Voici votre clé (here is your key); Ses parents sont là. Common mistake: choosing son or sa by the owner's gender; son livre means his or her book, and sa valise can be his or hers."
+    },
+    {
+      "id": "demonstratifs", "type": "grammar", "title": "Demonstratives: ce, cet, cette, ces", "cefr": "A1", "line": "pronoms", "prereqIds": [],
+      "teachingNote": "Demonstrative adjectives point things out: ce (masculine), cet (masculine before a vowel or mute h), cette (feminine), ces (plural). Add -ci and -là to contrast: ce livre-ci, ce livre-là. Examples: Je prends ce pain; Cet hôtel est près d'ici; Cette rue mène à la gare; Ces tomates sont fraîches. C'est and ce sont identify things: C'est un musée. Common mistake: using le or la when pointing, or writing ce hôtel instead of cet hôtel."
+    },
+    {
+      "id": "pronoms-cod", "type": "grammar", "title": "Direct object pronouns", "cefr": "A2", "line": "pronoms", "prereqIds": ["verbes-er"],
+      "teachingNote": "Direct object pronouns replace a noun with no preposition: me, te, le, la, l', nous, vous, les. They go before the conjugated verb, not after it as in English: Je le prends (I will take it); Tu la vois? ; Je ne les aime pas. In the passé composé they go before avoir and the participle agrees: Elle a acheté la robe, donc elle l'a achetée. With an infinitive they precede it: Je vais l'acheter. Common mistake: putting the pronoun after the verb (je prends le)."
+    },
+    {
+      "id": "pronoms-coi", "type": "grammar", "title": "Indirect object pronouns", "cefr": "A2", "line": "pronoms", "prereqIds": ["pronoms-cod"],
+      "teachingNote": "Indirect object pronouns replace à + a person: me, te, lui, nous, vous, leur. Lui means to him or to her (it shows no gender); leur means to them. They stand before the verb: Je lui parle (I am speaking to him or her); Elle nous a donné la clé (she gave us the key); Je ne leur téléphone pas. Typical verbs: parler à, donner à, dire à, répondre à. Common mistake: using le or la for à + person, as in je le parle instead of je lui parle."
+    },
+    {
+      "id": "y-pronoun", "type": "grammar", "title": "The pronoun y", "cefr": "A2", "line": "pronoms", "prereqIds": ["aller-venir"],
+      "teachingNote": "Y replaces à, dans, chez or en + a place, meaning there; it can also replace à + a thing. Tu vas à Paris? Oui, j'y vais (yes, I am going there); Il habite à Nice? Oui, il y habite; Allons-y! (let's go). It goes before the verb, or before the infinitive: Je vais y aller. Penser à takes y for things: J'y pense. Common mistake: answering Oui, je vais without y, or putting y after the verb. Do not use y for people; use lui or leur."
+    },
+    {
+      "id": "en-pronoun", "type": "grammar", "title": "The pronoun en", "cefr": "A2", "line": "pronoms", "prereqIds": ["partitifs"],
+      "teachingNote": "En replaces du, de la, des or de + a noun, and quantities: Tu veux du fromage? Oui, j'en veux (yes, I want some); Vous avez des chambres? Oui, nous en avons; J'en prends deux (I will take two). Keep the number or quantity after the verb: Il y en a trois (there are three). It goes before the verb. It also replaces de + place: J'en viens (I come from there). Common mistake: leaving en out, saying j'ai deux instead of j'en ai deux, because English drops of them."
+    },
+    {
+      "id": "relatifs-qui-que", "type": "grammar", "title": "Relative pronouns qui and que", "cefr": "B1", "line": "pronoms", "prereqIds": ["pronoms-cod"],
+      "teachingNote": "Relative pronouns join clauses. Qui replaces the subject: l'homme qui parle (the man who is speaking); la gare qui est près d'ici. Que (qu' before a vowel) replaces the object: le livre que j'ai lu (the book I read); la chambre que nous avons réservée. After que comes a new subject. Choose by function, not by person or thing. Common mistake: dropping the pronoun as English does (the book I read) or choosing who versus which instead of subject versus object."
+    },
+    {
+      "id": "relatifs-dont-ou", "type": "grammar", "title": "Relative pronouns dont and où", "cefr": "B1", "line": "pronoms", "prereqIds": ["relatifs-qui-que"],
+      "teachingNote": "Où replaces a place or a time: la ville où j'habite (the city where I live); le jour où nous sommes arrivés. Dont replaces de + noun: le restaurant dont je parle (the restaurant I am talking about); la personne dont j'ai besoin. It also shows possession: un ami dont le frère est chef (a friend whose brother is a chef). Common mistake: stranding a preposition at the end, as English does; French folds the de into dont and puts the clause after it."
+    },
+    {
+      "id": "pronoms-doubles", "type": "grammar", "title": "Double object pronouns", "cefr": "B1", "line": "pronoms", "prereqIds": ["pronoms-coi", "en-pronoun"],
+      "teachingNote": "With two object pronouns, the order is: me/te/nous/vous, then le/la/les, then lui/leur, then y, then en. Examples: Je te le donne (I give it to you); Il me les a montrés (he showed them to me); Je le lui ai dit (I told him that); Il y en a (there are some). Me, te, nous, vous come before le, la, les, but lui and leur come after them. Common mistake: copying English order (je le te donne) or putting the pronouns after the verb."
+    },
+    {
+      "id": "articles-genre", "type": "grammar", "title": "Articles and noun gender", "cefr": "A1", "line": "phrases", "prereqIds": [],
+      "teachingNote": "Every noun is masculine or feminine and articles show it: un/une (a), le/la/l' (the), les (the, plural), des (some). Learn each noun with its article: un livre, une table, l'hôtel. Plurals usually add a silent -s (les villes); -eau adds -x (des gâteaux); -al becomes -aux (des journaux). Contractions: du, au, des, aux. Common mistake: dropping the article, as English does with plurals and general ideas: J'aime les fruits, not J'aime fruits, and Les prix sont élevés."
+    },
+    {
+      "id": "adjectifs-accord", "type": "grammar", "title": "Adjective agreement and position", "cefr": "A1", "line": "phrases", "prereqIds": ["articles-genre"],
+      "teachingNote": "Adjectives agree in gender and number and usually follow the noun: un hôtel cher, une chambre chère, des chambres chères. Feminine normally adds -e (petit, petite); -eux becomes -euse; -if becomes -ive. A few short common adjectives go before the noun: beau, grand, petit, bon, jeune, vieux (une belle ville, un petit café). Common mistake: placing the adjective before the noun as in English (une rouge voiture instead of une voiture rouge) or leaving it unagreed (une chambre petit)."
+    },
+    {
+      "id": "negation", "type": "grammar", "title": "Negation with ne...pas", "cefr": "A1", "line": "phrases", "prereqIds": [],
+      "teachingNote": "Negation wraps the conjugated verb: ne ... pas. Je ne parle pas français; Il n'a pas faim (ne becomes n' before a vowel). With two verbs it wraps the first: Je ne veux pas manger. After pas, un, une, du and des become de or d': Je n'ai pas de monnaie (I have no change). In casual speech ne is dropped (je sais pas), but keep it in writing. Common mistake: putting pas alone after the verb, or keeping des after a negative (je n'ai pas des clés)."
+    },
+    {
+      "id": "questions-simples", "type": "grammar", "title": "Questions with est-ce que", "cefr": "A1", "line": "phrases", "prereqIds": [],
+      "teachingNote": "Two easy ways to ask yes/no questions: rising intonation (Tu parles anglais?) and est-ce que before a statement (Est-ce que vous avez une chambre?). Question words: où, quand, comment, pourquoi, combien, qui, qu'est-ce que. Examples: Où est la gare? Combien ça coûte? Qu'est-ce que vous voulez? Est-ce que becomes est-ce qu' before a vowel. Common mistake: looking for an equivalent of English do (Do you speak...?); French needs none, and mixing est-ce que with inversion (Est-ce que vous parlez-vous) is wrong."
+    },
+    {
+      "id": "partitifs", "type": "grammar", "title": "Partitive articles", "cefr": "A1", "line": "phrases", "prereqIds": ["articles-genre"],
+      "teachingNote": "Partitive articles du (masculine), de la (feminine), de l' (before a vowel) and des (plural) express an unspecified amount: Je mange du pain; Elle boit de l'eau; Nous voulons de la soupe. Use le, la, les for general likes: J'aime le fromage. After a negative or a quantity word the article becomes de or d': Je ne prends pas de lait; beaucoup de gens. Common mistake: dropping the partitive (Je mange pain) or keeping du after a negative (je ne bois pas du café)."
+    },
+    {
+      "id": "questions-inversion", "type": "grammar", "title": "Questions with inversion", "cefr": "A2", "line": "phrases", "prereqIds": ["questions-simples"],
+      "teachingNote": "Inversion puts the verb before the pronoun, joined by a hyphen: Parlez-vous anglais? Avez-vous une table? Où allez-vous? This is the polite, formal register heard from staff and in writing. After a vowel, il/elle/on add -t-: A-t-il faim? With a noun subject, add a pronoun: Marie parle-t-elle français? Common mistake: forgetting the hyphen or the -t- between two vowels (A il faim), or inverting after est-ce que, which is never needed."
+    },
+    {
+      "id": "comparatifs-superlatifs", "type": "grammar", "title": "Comparatives and superlatives", "cefr": "A2", "line": "phrases", "prereqIds": ["adjectifs-accord"],
+      "teachingNote": "Comparatives: plus + adjective + que (more than), moins ... que (less than), aussi ... que (as ... as): Ce train est plus rapide que le bus; Paris est aussi grand que Londres. Superlative: le/la/les plus + adjective: C'est le plus beau musée de la ville. Irregular: bon becomes meilleur (better) and bien becomes mieux: Ce vin est meilleur; Je me sens mieux. Common mistake: saying plus bon instead of meilleur, plus bien instead of mieux, or using de where que is needed."
+    },
+    {
+      "id": "negation-avancee", "type": "grammar", "title": "Ne...jamais, plus, rien, personne", "cefr": "A2", "line": "phrases", "prereqIds": ["negation"],
+      "teachingNote": "Other negatives replace pas: ne ... jamais (never), ne ... plus (no longer), ne ... rien (nothing), ne ... personne (nobody), ne ... pas encore (not yet). Examples: Je ne mange jamais de viande; Il n'y a plus de pain (there is no bread left); Elle ne dit rien; Je ne vois personne. Rien and personne can stand alone as answers: Rien! Personne. Common mistake: dropping ne or putting jamais before the verb without it (je jamais mange), and keeping du or des after jamais instead of de."
+    },
+    {
+      "id": "connecteurs", "type": "grammar", "title": "Linking words and clauses", "cefr": "B1", "line": "phrases", "prereqIds": ["passe-compose-avoir"],
+      "teachingNote": "Connectors build longer sentences and arguments: parce que (because), car (for, more written), donc (so), mais (but), alors (so, then), pourtant (yet), cependant (however), quand (when), pendant que (while), puisque (since). Examples: Je suis resté parce qu'il pleuvait; Il était fatigué, pourtant il a continué. Parce que elides to parce qu' before a vowel. Common mistake: using parce que before a noun; for because of, French needs à cause de + noun: à cause de la pluie."
+    },
+    {
+      "id": "discours-indirect", "type": "grammar", "title": "Reported speech", "cefr": "B1", "line": "phrases", "prereqIds": ["passe-compose-avoir", "questions-simples"],
+      "teachingNote": "Indirect speech reports what someone said or asked. Statements use dire que: Il dit qu'il a faim. Yes/no questions use demander si: Elle demande si le train est en retard. Other questions keep the word: Il demande où est la gare. Qu'est-ce que becomes ce que: Je ne sais pas ce que tu veux. After a past verb, tenses shift back: Il a dit qu'il était fatigué. Common mistake: omitting que (He said he was tired) or keeping question order and intonation."
+    },
+    {
+      "id": "salutations", "type": "vocabulary", "title": "Greetings and politeness", "cefr": "A1", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: bonjour (hello, daytime), bonsoir (good evening), salut (hi, informal), au revoir (goodbye), à bientôt (see you soon), s'il vous plaît (please), merci (thank you), de rien (you are welcome), pardon (sorry, excuse me), excusez-moi (excuse me), enchanté (pleased to meet you), ça va? (how are you?). Example: Bonjour, madame. Common mistake: skipping bonjour when entering a shop or starting a request, which sounds rude, or using salut and tu with strangers."
+    },
+    {
+      "id": "nombres-argent", "type": "vocabulary", "title": "Numbers and money", "cefr": "A1", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Numbers: un, deux, trois, quatre, cinq, six, sept, huit, neuf, dix, vingt (20), cent (100), mille (1000). In France 70 is soixante-dix and 90 is quatre-vingt-dix, while 80 is quatre-vingts; Belgium and Switzerland use septante and nonante. Money: l'euro, le centime, c'est combien? (how much is it?), l'addition (the check), la monnaie (change), en espèces (cash), par carte (by card). Example: Ça fait douze euros cinquante. Common mistake: writing 12.50 for 12,50 €; French uses a comma and the symbol follows."
+    },
+    {
+      "id": "jours-heures", "type": "vocabulary", "title": "Days and telling time", "cefr": "A1", "line": "mots-jour", "prereqIds": ["nombres-argent"],
+      "teachingNote": "Days (not capitalised): lundi, mardi, mercredi, jeudi, vendredi, samedi, dimanche. Also aujourd'hui (today), demain (tomorrow), hier (yesterday), le matin, le soir. Time: Il est huit heures (it is eight o'clock), midi (noon), minuit (midnight), et quart (quarter past), et demie (half past), moins le quart (quarter to). Example: Le train part à quinze heures trente. Common mistake: using am and pm; schedules use the 24-hour clock, and on Monday is just lundi, while every Monday is le lundi."
+    },
+    {
+      "id": "famille", "type": "vocabulary", "title": "Family and people", "cefr": "A1", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: la famille, le père (father), la mère (mother), le frère (brother), la sœur (sister), le fils (son), la fille (daughter or girl), les parents, le mari (husband), la femme (wife or woman), l'ami, l'amie (friend), les enfants (children), le grand-père, la grand-mère. Examples: J'ai deux sœurs; Mon frère est marié. Common mistake: les parents means mother and father only, not relatives in general; for relatives use la famille or les proches."
+    },
+    {
+      "id": "meteo-saisons", "type": "vocabulary", "title": "Weather and seasons", "cefr": "A2", "line": "mots-jour", "prereqIds": ["jours-heures"],
+      "teachingNote": "Core words: il fait beau (nice weather), il fait chaud (hot), il fait froid (cold), il pleut (it is raining), il neige (it is snowing), il y a du vent (it is windy), il y a du soleil, un orage (storm), un nuage (cloud), la température, le printemps, l'été, l'automne, l'hiver. Ask: Quel temps fait-il? Example: En été, il fait chaud. Common mistake: using être for weather (il est chaud); use faire for weather and avoir for how you feel: J'ai chaud."
+    },
+    {
+      "id": "corps", "type": "vocabulary", "title": "The body", "cefr": "A2", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: la tête (head), les yeux (eyes), le nez (nose), la bouche (mouth), l'oreille (ear), l'épaule (shoulder), le bras (arm), la main (hand), le doigt (finger), le ventre (stomach), le dos (back), la jambe (leg), le pied (foot), le genou (knee). Pain uses avoir mal à: J'ai mal à la tête; Il a mal aux pieds. Common mistake: saying mon dos fait mal; French says j'ai mal au dos. Also note the irregular plural: un œil, des yeux."
+    },
+    {
+      "id": "maison-quotidien", "type": "vocabulary", "title": "Home and daily life", "cefr": "A2", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: la maison (house), l'appartement, la chambre (bedroom), la cuisine (kitchen), la salle de bains (bathroom), le salon (living room), la clé (key), la porte (door), la fenêtre (window), le lit (bed), la douche (shower), le repas (meal), faire les courses (to go shopping). Example: Je fais les courses le samedi. Common mistake: using chambre for any room; a general room is une pièce, and un salon is a living room, not a hair salon (un salon de coiffure)."
+    },
+    {
+      "id": "emotions-opinions", "type": "vocabulary", "title": "Feelings and opinions", "cefr": "B1", "line": "mots-jour", "prereqIds": ["connecteurs"],
+      "teachingNote": "Core words: content (glad), triste (sad), fâché (angry), déçu (disappointed), inquiet (worried), ravi (delighted), je pense que (I think that), je trouve que (I find that), à mon avis (in my opinion), je suis d'accord (I agree), ça m'est égal (I do not mind), j'ai peur de (I am afraid of). Example: À mon avis, c'est trop cher. Common mistake: je suis excité for excited; it can sound suggestive. Say j'ai hâte (I cannot wait) or je suis enthousiaste."
+    },
+    {
+      "id": "travail-etudes", "type": "vocabulary", "title": "Work and study", "cefr": "B1", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: le travail (work), le métier (trade, occupation), un emploi (job), le patron, la patronne (boss), un collègue (coworker), le bureau (office), la réunion (meeting), le salaire (pay), un stage (internship), l'université, un étudiant, un cours (class), un examen. Example: Je travaille dans l'informatique (I work in IT). Common mistake: adding an article before a profession (je suis un professeur); French says je suis professeur. Also, un collège is a middle school, not a college."
+    },
+    {
+      "id": "loisirs-sport", "type": "vocabulary", "title": "Leisure and sport", "cefr": "B1", "line": "mots-jour", "prereqIds": [],
+      "teachingNote": "Core words: les loisirs (hobbies), jouer au foot (play soccer), faire du vélo (to cycle), faire de la randonnée (to hike), nager (to swim), la plage (beach), un film, un concert, un match, se détendre (to relax), sortir (to go out), le week-end, j'adore (I love), ça me plaît (I like it). Examples: Je joue au tennis; Elle fait de la danse. Common mistake: jouer à + sport but jouer de + instrument (jouer de la guitare), and mixing jouer with faire."
+    },
+    {
+      "id": "nourriture-boissons", "type": "vocabulary", "title": "Food and drink", "cefr": "A1", "line": "mots-voyage", "prereqIds": [],
+      "teachingNote": "Core words: le pain (bread), le fromage (cheese), la viande (meat), le poulet (chicken), le poisson (fish), le riz (rice), les pâtes (pasta), l'œuf (egg), le lait (milk), l'eau (water), le vin (wine), la bière (beer), le café (coffee), le jus (juice). Example: Je voudrais un café et un croissant. Common mistake: expecting a big coffee; un café is an espresso, un café crème has milk, and une carafe d'eau is free tap water."
+    },
+    {
+      "id": "directions-lieux", "type": "vocabulary", "title": "Directions and places", "cefr": "A1", "line": "mots-voyage", "prereqIds": [],
+      "teachingNote": "Core words: où est...? (where is...?), à gauche (left), à droite (right), tout droit (straight on), près de (near), loin de (far from), en face de (opposite), à côté de (next to), au coin (at the corner), la rue (street), la gare (station), le pont (bridge), le carrefour (intersection), le feu (traffic light). Example: Tournez à gauche, puis continuez tout droit. Common mistake: hearing tout droit as right; right is à droite and straight on is tout droit."
+    },
+    {
+      "id": "transports", "type": "vocabulary", "title": "Transport", "cefr": "A1", "line": "mots-voyage", "prereqIds": [],
+      "teachingNote": "Core words: le train, le bus, le métro, le taxi, l'avion (plane), l'aéroport, la gare (train station), le billet (ticket), un aller simple (one-way), un aller-retour (round trip), le quai (platform), le départ, l'arrivée, le retard (delay). Example: Un aller-retour pour Lyon, s'il vous plaît. Common mistake: asking for un ticket for a train; un billet is for trains and planes, while un ticket is for metro or bus."
+    },
+    {
+      "id": "hebergement", "type": "vocabulary", "title": "Lodging", "cefr": "A1", "line": "mots-voyage", "prereqIds": [],
+      "teachingNote": "Core words: l'hôtel, la chambre (room), une chambre double, la réservation (booking), la clé (key), la nuit (night), le petit déjeuner (breakfast), la réception, l'ascenseur (elevator), l'auberge de jeunesse (hostel), la pièce d'identité (ID), libre (vacant), complet (full), la douche (shower). Example: Avez-vous une chambre libre pour deux nuits? Common mistake: reading complet as complete; on a hotel sign it means no vacancies."
+    },
+    {
+      "id": "restaurant-menu", "type": "vocabulary", "title": "Restaurant and menu words", "cefr": "A2", "line": "mots-voyage", "prereqIds": ["nourriture-boissons"],
+      "teachingNote": "Core words: la carte (the menu list), le menu (fixed-price meal), l'entrée (starter), le plat principal (main course), le dessert, la boisson (drink), l'addition (check), le serveur, la serveuse, le pourboire (tip), saignant (rare), à point (medium), bien cuit (well done), végétarien. Example: L'addition, s'il vous plaît. Common mistake: entrée means the starter in France, not the main course, and le menu means the set-price meal, while the dish list is la carte."
+    },
+    {
+      "id": "shopping-vetements", "type": "vocabulary", "title": "Clothes and shopping", "cefr": "A2", "line": "mots-voyage", "prereqIds": ["nombres-argent"],
+      "teachingNote": "Core words: les vêtements (clothes), la chemise (shirt), le pantalon (trousers), la robe (dress), les chaussures (shoes), le manteau (coat), la taille (clothing size), la pointure (shoe size), essayer (to try on), la cabine d'essayage (fitting room), trop grand (too big), les soldes (sales), bon marché (cheap), la caisse (till). Example: Je peux l'essayer? Common mistake: using taille for shoes; shoe size is la pointure, and clothing size is la taille."
+    },
+    {
+      "id": "sante-pharmacie", "type": "vocabulary", "title": "Health and pharmacy", "cefr": "A2", "line": "mots-voyage", "prereqIds": ["corps"],
+      "teachingNote": "Core words: la pharmacie, le médecin (doctor), l'ordonnance (prescription), le médicament (medicine), le rhume (cold), la grippe (flu), la fièvre (fever), la toux (cough), la douleur (pain), être malade (to be ill), une allergie, l'assurance (insurance). Examples: J'ai de la fièvre; Avez-vous quelque chose pour la toux? Common mistake: confusing la médecine (the field of medicine) with un médicament (the pills you take); say j'ai besoin d'un médicament."
+    },
+    {
+      "id": "urgences-incidents", "type": "vocabulary", "title": "Emergencies and lost items", "cefr": "A2", "line": "mots-voyage", "prereqIds": ["corps"],
+      "teachingNote": "Core words: au secours! (help!), une urgence (emergency), la police, le commissariat (police station), les pompiers (firefighters), une ambulance, le 112 (European emergency number), perdu (lost), volé (stolen), le portefeuille (wallet), le sac (bag), le passeport, une panne (breakdown), un accident. Example: On m'a volé mon sac. Common mistake: using one verb for loss and theft; j'ai perdu means I lost it, on m'a volé means it was stolen from me."
+    },
+    {
+      "id": "tourisme-patrimoine", "type": "vocabulary", "title": "Sightseeing and heritage", "cefr": "B1", "line": "mots-voyage", "prereqIds": ["directions-lieux"],
+      "teachingNote": "Core words: le château (castle), la cathédrale, le musée, le monument, le quartier (neighbourhood), la vieille ville (old town), la visite guidée (guided tour), le billet d'entrée (entry ticket), gratuit (free of charge), ouvert (open), fermé (closed), une exposition, la vue (view), à ne pas manquer (not to be missed). Example: Le musée est fermé le mardi. Common mistake: using visiter for people; visiter applies only to places, so say rendre visite à un ami."
+    },
+    {
+      "id": "administration-banque", "type": "vocabulary", "title": "Banking, post and paperwork", "cefr": "B1", "line": "mots-voyage", "prereqIds": ["nombres-argent"],
+      "teachingNote": "Core words: la banque, un distributeur (ATM), retirer de l'argent (to withdraw money), le compte (account), la carte bancaire, le virement (transfer), le bureau de poste (post office), un colis (parcel), un timbre (stamp), la douane (customs), un formulaire (form), remplir (to fill in), la signature, un rendez-vous (appointment). Example: Où est le distributeur le plus proche? Common mistake: using monnaie for foreign currency; la monnaie means change and coins, and foreign currency is la devise."
+    },
+    {
+      "id": "se-presenter", "type": "situation", "title": "Introducing yourself", "cefr": "A1", "line": "sit-vif", "prereqIds": ["salutations", "etre-avoir"],
+      "canDo": "I can introduce myself and ask someone how they are.",
+      "teachingNote": "A first meeting with a host, neighbour or fellow traveller. Use vous with adults you do not know, tu with young people or when invited. Key phrases: Bonjour, je m'appelle Sam (hello, my name is Sam); Enchanté (pleased to meet you); Je viens des États-Unis (I come from the US); Comment allez-vous? Très bien, merci, et vous? Nationalities agree and are lowercase: américain, américaine. Common mistake: saying je suis appelé Sam instead of je m'appelle, or leaving out bonjour at the start."
+    },
+    {
+      "id": "boulangerie", "type": "situation", "title": "At the bakery", "cefr": "A1", "line": "sit-vif", "prereqIds": ["nourriture-boissons", "partitifs"],
+      "canDo": "I can buy bread and pastries and pay for them.",
+      "teachingNote": "Buying bread and pastries. Greet first with Bonjour, madame or monsieur; staff say Vous désirez? or Et avec ça? (anything else?). Key phrases: Je voudrais une baguette, s'il vous plaît (I would like a baguette); Deux croissants et un pain au chocolat; C'est combien? (how much?); C'est tout, merci (that is all). Finish with au revoir, bonne journée. Use vous. Common mistake: opening with je veux or without bonjour, which sounds abrupt, and mismatching gender: une baguette, un croissant."
+    },
+    {
+      "id": "marche-achats", "type": "situation", "title": "At the market", "cefr": "A1", "line": "sit-vif", "prereqIds": ["nombres-argent", "nourriture-boissons"],
+      "canDo": "I can ask prices and buy fruit and vegetables by weight at a market.",
+      "teachingNote": "Buying produce at an outdoor market. Vendors are chatty and quick, but you still use vous. Key phrases: Un kilo de tomates, s'il vous plaît (a kilo of tomatoes); C'est combien le kilo? (what is the price per kilo?); Une livre de cerises (500 grams of cherries); Je peux goûter? (may I taste?); Ça fait combien? (what is the total?). Quantities take de with no article. Common mistake: saying un kilo des tomates instead of un kilo de tomates."
+    },
+    {
+      "id": "commander-repas", "type": "situation", "title": "Ordering a meal", "cefr": "A1", "line": "sit-vif", "prereqIds": ["nourriture-boissons", "vouloir-pouvoir"],
+      "canDo": "I can order a meal and ask for the check.",
+      "teachingNote": "Ordering at a café or restaurant. The server asks Vous êtes combien? (how many are you?) and Qu'est-ce que je vous sers? Key phrases: Une table pour deux, s'il vous plaît; Je voudrais le menu du jour (the set meal of the day); Je vais prendre le poulet; Un verre d'eau, s'il vous plaît; L'addition, s'il vous plaît (the check, please). Use vous and je voudrais. Common mistake: calling a waiter garçon; say Monsieur, Madame or Excusez-moi."
+    },
+    {
+      "id": "conversation-hote", "type": "situation", "title": "Small talk with a host", "cefr": "A2", "line": "sit-vif", "prereqIds": ["passe-compose-avoir", "futur-proche"],
+      "canDo": "I can chat with a host about my day and my plans.",
+      "teachingNote": "Chatting with a host or host family over breakfast or dinner. Expect questions about your day and plans, and compliments on the food. Key phrases: Vous avez bien dormi? (did you sleep well?); Aujourd'hui, j'ai visité le château; Demain, nous allons faire une randonnée (tomorrow we are going hiking); C'était délicieux, merci (that was delicious); Je suis ici pour une semaine. Use vous unless the host offers tu. Common mistake: using the present for finished events (aujourd'hui je visite le château) instead of the passé composé."
+    },
+    {
+      "id": "regimes-allergies", "type": "situation", "title": "Allergies and dietary needs", "cefr": "A2", "line": "sit-vif", "prereqIds": ["restaurant-menu", "negation"],
+      "canDo": "I can explain an allergy or dietary need and ask what is in a dish.",
+      "teachingNote": "Telling a server about allergies or diets. Be direct and polite; the server may check with the kitchen. Key phrases: Je suis allergique aux cacahuètes (I am allergic to peanuts); Je suis végétarien, végétarienne; Je ne mange pas de porc (I do not eat pork); Qu'est-ce qu'il y a dans ce plat? (what is in this dish?); Sans fromage, s'il vous plaît. Use vous. Common mistake: keeping du after the negative (je ne mange pas du porc) and using noix for every nut; tree nuts are fruits à coque."
+    },
+    {
+      "id": "vetements-boutique", "type": "situation", "title": "Shopping for clothes", "cefr": "A2", "line": "sit-vif", "prereqIds": ["shopping-vetements", "pronoms-cod"],
+      "canDo": "I can ask for a size, try something on and say whether I will take it.",
+      "teachingNote": "Shopping in a clothes or souvenir shop. Say bonjour when you enter; staff ask Je peux vous aider? and you may reply Je regarde, merci (just looking). Key phrases: Avez-vous ce pull en taille M? (do you have this sweater in medium?); Je peux l'essayer? (may I try it on?); C'est trop grand (it is too big); Je le prends (I will take it); Vous acceptez les cartes? Use vous. Common mistake: choosing the wrong pronoun: un pull takes le, une veste takes la."
+    },
+    {
+      "id": "reservation-telephone", "type": "situation", "title": "Booking by phone", "cefr": "A2", "line": "sit-vif", "prereqIds": ["conditionnel-politesse", "jours-heures"],
+      "canDo": "I can phone to book a table or room and give my name, date and time.",
+      "teachingNote": "Phoning a restaurant or hotel. With no facial cues, speak slowly and confirm by spelling your name. Key phrases: Bonjour, je voudrais réserver une table pour quatre personnes (I would like to book a table for four); Pour samedi soir, à vingt heures; C'est au nom de Miller, M-I-L-L-E-R; Pourriez-vous répéter, s'il vous plaît? (could you repeat that?); Merci, à samedi. Use vous and the conditional. Common mistake: saying je veux réserver, which is blunt; use je voudrais."
+    },
+    {
+      "id": "demander-chemin", "type": "situation", "title": "Asking directions", "cefr": "A1", "line": "sit-route", "prereqIds": ["directions-lieux", "aller-venir"],
+      "canDo": "I can ask where a place is and follow simple directions.",
+      "teachingNote": "Stopping a passer-by to find a station, hotel or toilet. Start with Excusez-moi, madame or monsieur, then ask. Key phrases: Où est la gare, s'il vous plaît? (where is the station?); Pour aller au musée? (how do I get to the museum?); C'est loin? (is it far?); Tournez à gauche, continuez tout droit, c'est à droite (turn left, keep straight on, it is on the right); Pouvez-vous répéter? Use vous. Common mistake: hearing tout droit as right and turning the wrong way; right is à droite."
+    },
+    {
+      "id": "billets-train", "type": "situation", "title": "Buying train tickets", "cefr": "A1", "line": "sit-route", "prereqIds": ["transports", "nombres-argent"],
+      "canDo": "I can buy a train ticket and ask about times and platforms.",
+      "teachingNote": "Buying tickets at a counter or machine. Key phrases: Un aller-retour pour Lyon, s'il vous plaît (a round trip to Lyon); Le prochain train part à quelle heure? (when does the next train leave?); De quel quai? (from which platform?); Le train est direct? ; En deuxième classe, côté fenêtre. Times are given on the 24-hour clock. Use vous and je voudrais. Common mistake: forgetting to composter (validate) a ticket that has no reserved time before boarding, and asking for un ticket instead of un billet."
+    },
+    {
+      "id": "check-in-hotel", "type": "situation", "title": "Checking in to a hotel", "cefr": "A1", "line": "sit-route", "prereqIds": ["hebergement", "vouloir-pouvoir"],
+      "canDo": "I can check in to a hotel and ask about breakfast and check-out.",
+      "teachingNote": "Arriving at hotel reception. Staff greet you with Bonjour, vous avez une réservation? Key phrases: J'ai une réservation au nom de Brown (I have a booking in the name of Brown); Pour deux nuits (for two nights); Le petit déjeuner est à quelle heure? (what time is breakfast?); Quel est le mot de passe du wifi? (what is the wifi password?); À quelle heure faut-il libérer la chambre? (what time is check-out?). Use vous. Common mistake: forgetting to bring a pièce d'identité; hotels ask for your passport."
+    },
+    {
+      "id": "taxi", "type": "situation", "title": "Taking a taxi", "cefr": "A2", "line": "sit-route", "prereqIds": ["transports", "nombres-argent"],
+      "canDo": "I can take a taxi: say where I am going, ask the fare and pay.",
+      "teachingNote": "Hailing or booking a taxi or ride, then paying. Greet the driver, then give the destination. Key phrases: Bonjour, à la gare, s'il vous plaît (to the station); Pouvez-vous m'emmener à cette adresse? (can you take me to this address?); C'est combien environ? (about how much?); Vous pouvez vous arrêter ici (you can stop here); Je peux payer par carte? Use vous. Common mistake: saying je veux aller à... which sounds demanding; use je voudrais aller à... or just name the place with s'il vous plaît."
+    },
+    {
+      "id": "pharmacie", "type": "situation", "title": "At the pharmacy", "cefr": "A2", "line": "sit-route", "prereqIds": ["sante-pharmacie", "corps"],
+      "canDo": "I can describe a minor ailment to a pharmacist and understand how to take the medicine.",
+      "teachingNote": "Describing a minor problem to a pharmacist, who can recommend over-the-counter treatment. Key phrases: Bonjour, j'ai mal à la gorge (I have a sore throat); J'ai de la fièvre depuis hier (I have had a fever since yesterday); Avez-vous quelque chose contre la toux? (something for a cough?); Je suis allergique à la pénicilline; Deux comprimés matin et soir (two tablets morning and evening). Use vous. Common mistake: saying je suis mal for I feel unwell; use j'ai mal à + body part or je ne me sens pas bien."
+    },
+    {
+      "id": "medecin", "type": "situation", "title": "At the doctor", "cefr": "B1", "line": "sit-route", "prereqIds": ["sante-pharmacie", "depuis-pendant-il-y-a"],
+      "canDo": "I can describe symptoms and how long I have had them to a doctor and understand the advice.",
+      "teachingNote": "A consultation: the doctor asks about symptoms, history and allergies, examines you, then advises or prescribes. Key phrases: Je ne me sens pas bien (I do not feel well); J'ai mal au ventre depuis deux jours (my stomach has hurt for two days); Ça fait mal ici (it hurts here); Je suis allergique à...; Il faut que vous vous reposiez (you must rest). Doctors ask Qu'est-ce qui ne va pas? Use vous. Common mistake: using the passé composé after depuis, or confusing ordonnance (prescription) with médicament."
+    },
+    {
+      "id": "objet-perdu", "type": "situation", "title": "Reporting a lost item", "cefr": "B1", "line": "sit-route", "prereqIds": ["urgences-incidents", "passe-compose-avoir"],
+      "canDo": "I can report a lost or stolen item and describe it.",
+      "teachingNote": "Reporting a loss or theft at a police station or lost-property office. Key phrases: J'ai perdu mon portefeuille (I lost my wallet); On m'a volé mon sac (my bag was stolen); Je l'ai laissé dans le train (I left it on the train); C'est un sac noir, en cuir (a black leather bag); Je voudrais faire une déclaration. Use vous, formal register. Common mistake: using oublier for lost; j'ai oublié mon sac means you left it behind, j'ai perdu means lost."
+    }
+  ]
+}

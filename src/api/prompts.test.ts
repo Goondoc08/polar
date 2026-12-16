@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { buildConversePrompt } from './prompts/converse';
+import { buildDebriefPrompt } from './prompts/debrief';
+import { buildGeneratePrompt } from './prompts/generate';
+import { buildGradePrompt } from './prompts/grade';
+import { buildPlacementPrompt } from './prompts/placement';
+import type { NodeBrief } from './types';
+
+const node: NodeBrief = {
+  id: 'n1', type: 'grammar', title: 'Passé composé', cefr: 'A2', teachingNote: 'Use avoir for most verbs.', canDo: 'I can order a meal',
+};
+
+describe('prompt builders', () => {
+  it('generate carries note, bands, error tags, focus tag, counts and avoid list', () => {
+    const { system, user } = buildGeneratePrompt({
+      node, counts: { translate: 3, reading: 1 }, masteredBands: ['A1'], topErrorTags: ['word order', 'negation'],
+      focusTag: 'prepositions', avoidPrompts: ['Old prompt one.'],
+    });
+    expect(system.length).toBeGreaterThan(0);
+    for (const s of ['Passé composé', 'A2', 'Use avoir for most verbs.', 'A1', 'word order', 'negation', 'prepositions', '3 x translate', '1 x reading', 'Old prompt one.']) {
+      expect(user).toContain(s);
+    }
+    expect(user).not.toContain('x dictation');
+  });
+
+  it('generate omits the focus line when unset', () => {
+    const { user } = buildGeneratePrompt({ node, counts: { translate: 1 }, masteredBands: [], topErrorTags: [], focusTag: null });
+    expect(user).not.toContain('Focus:');
+  });
+
+  it('grade includes reference, answer and passage for reading', () => {
+    const { user } = buildGradePrompt({ shape: 'reading', prompt: 'Q', reference: 'Ref', passage: 'Un passage.', answer: 'Mine', nodeTitle: 'T' });
+    for (const s of ['Ref', 'Mine', 'Un passage.', 'Q']) expect(user).toContain(s);
+  });
+
+  it('placement lists nodes and the per-band count', () => {
+    const { user } = buildPlacementPrompt({
+      nodes: [{ id: 'a-1', title: 'Greetings', cefr: 'A1', type: 'situation' }], itemsPerBand: 7, bands: ['A1', 'A2'],
+    });
+    expect(user).toContain('a-1');
+    expect(user).toContain('Greetings');
+    expect(user).toContain('7');
+  });
+
+  it('converse opens the scene on empty history and winds down at zero', () => {
+    const open = buildConversePrompt({ node, history: [], learnerTurnsLeft: 5 });
+    expect(open.user).toContain('Open the scene');
+    expect(open.system).toContain('Passé composé');
+    const end = buildConversePrompt({ node, history: [{ role: 'learner', text: 'Merci' }], learnerTurnsLeft: 0 });
+    expect(end.system).toContain('natural close');
+    expect(end.user).toContain('Learner: Merci');
+  });
+
+  it('debrief includes the conversation and the teaching note', () => {
+    const { user } = buildDebriefPrompt({ node, history: [{ role: 'learner', text: 'Je suis allé' }] });
+    expect(user).toContain('Use avoir for most verbs.');
+    expect(user).toContain('Je suis allé');
+  });
+});

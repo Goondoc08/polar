@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <!-- Base detective figure. Shared canvas for every gear layer: 200 x 400.
+       Anchors: head centre (100,58); shoulders y=98, x 62..138; hands at (52,236) and (148,236);
+       waist y=200; feet y=388. Redraw freely, but keep the anchors so gear still lines up. -->
+  <ellipse cx="100" cy="58" rx="21" ry="25" fill="currentColor"/>
+  <rect x="92" y="78" width="16" height="22" fill="currentColor"/>
+  <path d="M62 104 Q64 94 80 92 L120 92 Q136 94 138 104 L132 204 L128 218 L72 218 L68 204 Z" fill="currentColor"/>
+  <path d="M62 104 L74 106 L66 232 Q58 244 48 236 L46 228 Z" fill="currentColor"/>
+  <path d="M138 104 L126 106 L134 232 Q142 244 152 236 L154 228 Z" fill="currentColor"/>
+  <path d="M72 214 L99 214 L97 376 L104 388 L72 388 L78 374 Z" fill="currentColor"/>
+  <path d="M101 214 L128 214 L122 374 L128 388 L96 388 L103 376 Z" fill="currentColor"/>
+</svg>

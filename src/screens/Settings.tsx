@@ -1,0 +1,414 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { db } from '../db/db';
+import { updateSettings } from '../db/seed';
+import { downloadExport, importAll, parseExport, readImportFile } from '../db/exportImport';
+import { DEFAULT_MODELS } from '../domain/constants';
+import type { Settings } from '../domain/types';
+import { listFrenchVoices, onVoicesChanged, speakFrench } from '../audio/speak';
+import { ErrorState, Loading } from '../components/States';
+
+function clampInt(raw: string, min: number, max: number): number | null {
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, n));
+}
+
+/** A number field that saves as soon as the value is in range, and tidies itself on blur. */
+function NumberField({
+  id,
+  label,
+  hint,
+  value,
+  min,
+  max,
+  onSave,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: number;
+  min: number;
+  max: number;
+  onSave: (n: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        id={id}
+        className="input"
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number.parseInt(e.target.value, 10);
+          if (Number.isFinite(n) && n >= min && n <= max) onSave(n);
+        }}
+        onBlur={() => {
+          const n = clampInt(text, min, max) ?? value;
+          setText(String(n));
+          onSave(n);
+        }}
+      />
+      {hint ? <p className="small muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+type Confirm = { kind: 'redo' } | { kind: 'import'; data: unknown; fileName: string } | null;
+
+function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () => void }) {
+  const navigate = useNavigate();
+  const save = (patch: Partial<Omit<Settings, 'id'>>) => {
+    void updateSettings(db, patch);
+  };
+
+  const [apiKey, setApiKey] = useState(initial.apiKey);
+  const [showKey, setShowKey] = useState(false);
+  const [genModel, setGenModel] = useState(initial.models.generation);
+  const [gradeModel, setGradeModel] = useState(initial.models.grading);
+  const [anchor, setAnchor] = useState(initial.cycleAnchor);
+  const [name, setName] = useState(initial.detectiveName);
+  const [voice, setVoice] = useState(initial.voice);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listFrenchVoices());
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => onVoicesChanged(() => setVoices(listFrenchVoices())), []);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setNotice(null);
+    try {
+      const data = await readImportFile(file);
+      parseExport(data);
+      setConfirm({ kind: 'import', data, fileName: file.name });
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : 'Could not read that file.' });
+    }
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
+  async function doImport(data: unknown) {
+    setConfirm(null);
+    try {
+      await importAll(db, data);
+      setNotice({ ok: true, text: 'Import finished. Your data has been replaced.' });
+      onReload();
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : 'The import failed.' });
+    }
+  }
+
+  async function doExport() {
+    setNotice(null);
+    try {
+      await downloadExport(db);
+      setNotice({ ok: true, text: 'Export saved to your downloads.' });
+    } catch (e) {
+      setNotice({ ok: false, text: e instanceof Error ? e.message : 'The export failed.' });
+    }
+  }
+
+  async function doRedo() {
+    setConfirm(null);
+    await updateSettings(db, { placementDone: false });
+    navigate('/welcome');
+  }
+
+  return (
+    <main className="page page--no-tabs settings">
+      <header className="page-header">
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/')}>
+          ← Home
+        </button>
+        <h1>Settings</h1>
+      </header>
+
+      <section className="stack">
+        <h2>Detective</h2>
+        <div className="rule" />
+        <div className="field">
+          <label className="label" htmlFor="set-name">
+            Detective name
+          </label>
+          <input
+            id="set-name"
+            className="input"
+            type="text"
+            autoComplete="off"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={() => save({ detectiveName: name.trim() })}
+          />
+        </div>
+      </section>
+
+      <section className="stack">
+        <h2>Connection</h2>
+        <div className="rule" />
+        <div className="field">
+          <label className="label" htmlFor="set-key">
+            Anthropic API key
+          </label>
+          <div className="row">
+            <input
+              id="set-key"
+              className="input"
+              type={showKey ? 'text' : 'password'}
+              autoComplete="off"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              onBlur={() => save({ apiKey: apiKey.trim() })}
+            />
+            <button type="button" className="btn" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)}>
+              {showKey ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          <p className="small muted">Stored only on this device.</p>
+        </div>
+
+        <label className="toggle">
+          <input
+            type="checkbox"
+            defaultChecked={initial.demoMode}
+            onChange={(e) => save({ demoMode: e.target.checked })}
+          />
+          <span>
+            Demo mode
+            <span className="small muted settings__hint">Canned exercises and local grading, no API calls.</span>
+          </span>
+        </label>
+
+        <div className="field">
+          <label className="label" htmlFor="set-gen">
+            Generation model
+          </label>
+          <input
+            id="set-gen"
+            className="input"
+            type="text"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={genModel}
+            onChange={(e) => setGenModel(e.target.value)}
+            onBlur={() => save({ models: { generation: genModel.trim() || DEFAULT_MODELS.generation, grading: gradeModel.trim() || DEFAULT_MODELS.grading } })}
+          />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="set-grade">
+            Grading model
+          </label>
+          <input
+            id="set-grade"
+            className="input"
+            type="text"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            value={gradeModel}
+            onChange={(e) => setGradeModel(e.target.value)}
+            onBlur={() => save({ models: { generation: genModel.trim() || DEFAULT_MODELS.generation, grading: gradeModel.trim() || DEFAULT_MODELS.grading } })}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn--block"
+          onClick={() => {
+            setGenModel(DEFAULT_MODELS.generation);
+            setGradeModel(DEFAULT_MODELS.grading);
+            save({ models: { ...DEFAULT_MODELS } });
+          }}
+        >
+          Reset to defaults
+        </button>
+      </section>
+
+      <section className="stack">
+        <h2>Sessions and cycles</h2>
+        <div className="rule" />
+        <NumberField
+          id="set-length"
+          label="Session length"
+          hint="Exercises per session, 3 to 12."
+          value={initial.sessionLength}
+          min={3}
+          max={12}
+          onSave={(n) => save({ sessionLength: n })}
+        />
+        <NumberField
+          id="set-cycle"
+          label="Cycle length (days)"
+          hint="2 to 14."
+          value={initial.cycleLength}
+          min={2}
+          max={14}
+          onSave={(n) => save({ cycleLength: n })}
+        />
+        <div className="field">
+          <label className="label" htmlFor="set-anchor">
+            Cycle anchor date
+          </label>
+          <input
+            id="set-anchor"
+            className="input"
+            type="date"
+            value={anchor}
+            onChange={(e) => {
+              setAnchor(e.target.value);
+              if (e.target.value) save({ cycleAnchor: e.target.value });
+            }}
+          />
+        </div>
+        <NumberField
+          id="set-target"
+          label="Sessions per cycle"
+          hint="Your target for each cycle, 1 to 20."
+          value={initial.cycleTarget}
+          min={1}
+          max={20}
+          onSave={(n) => save({ cycleTarget: n })}
+        />
+      </section>
+
+      <section className="stack">
+        <h2>Voice</h2>
+        <div className="rule" />
+        <div className="field">
+          <label className="label" htmlFor="set-voice">
+            French voice
+          </label>
+          <select
+            id="set-voice"
+            className="select"
+            value={voice}
+            onChange={(e) => {
+              setVoice(e.target.value);
+              save({ voice: e.target.value });
+            }}
+          >
+            <option value="">Default French voice</option>
+            {voices.map((v) => (
+              <option key={v.name} value={v.name}>
+                {v.name} ({v.lang})
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          className="btn btn--block"
+          onClick={() => void speakFrench('Bonjour, je suis votre détective.', { voice })}
+        >
+          Test voice
+        </button>
+      </section>
+
+      <section className="stack">
+        <h2>Your data</h2>
+        <div className="rule" />
+        <p className="small muted">Everything lives on this device. Export a copy now and then.</p>
+        <button type="button" className="btn btn--block" onClick={doExport}>
+          Export data
+        </button>
+        <div className="field">
+          <label className="btn btn--block settings__file" htmlFor="set-import">
+            Import data
+          </label>
+          <input
+            id="set-import"
+            ref={fileRef}
+            className="sr-only"
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void onFile(e.target.files?.[0])}
+          />
+        </div>
+
+        {confirm?.kind === 'import' ? (
+          <div className="card stack" role="alertdialog" aria-label="Confirm import">
+            <p>
+              Import replaces ALL data on this device with the contents of {confirm.fileName}. This cannot be undone.
+            </p>
+            <div className="row">
+              <button type="button" className="btn btn--primary" onClick={() => void doImport(confirm.data)}>
+                Replace everything
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {notice ? (
+          <p role={notice.ok ? 'status' : 'alert'} className="small">
+            {notice.text}
+          </p>
+        ) : null}
+
+        <button type="button" className="btn btn--block" onClick={() => setConfirm({ kind: 'redo' })}>
+          Redo placement
+        </button>
+        {confirm?.kind === 'redo' ? (
+          <div className="card stack" role="alertdialog" aria-label="Confirm redo placement">
+            <p>Redo placement? You will go back to the welcome screen. Your progress is kept.</p>
+            <div className="row">
+              <button type="button" className="btn btn--primary" onClick={() => void doRedo()}>
+                Redo placement
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirm(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}
+
+export default function SettingsScreen() {
+  // The form keeps its own draft text, so it is built from one frozen copy of the settings
+  // (taken again after an import) rather than following every save.
+  const [frozen, setFrozen] = useState<Settings | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const [failed, setFailed] = useState('');
+
+  useEffect(() => {
+    let live = true;
+    db.settings.get('settings').then(
+      (s) => {
+        if (live && s) setFrozen(s);
+      },
+      (e: unknown) => setFailed(e instanceof Error ? e.message : String(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (failed) return <ErrorState message={failed} />;
+  if (!frozen) return <Loading />;
+  return (
+    <SettingsForm
+      key={epoch}
+      initial={frozen}
+      onReload={() => {
+        void db.settings.get('settings').then((s) => {
+          if (s) setFrozen(s);
+          setEpoch((e) => e + 1);
+        });
+      }}
+    />
+  );
+}

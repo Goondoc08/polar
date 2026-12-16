@@ -1,0 +1,212 @@
+/* Session, placement and summary screens. Uses the tokens from base.css. */
+
+/* ---------- Accent row ---------- */
+
+.accent-row {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.accent-row__key {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: var(--tap);
+  padding: 0;
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: var(--radius);
+  color: var(--cream);
+  font-size: 20px;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.accent-row__key:active {
+  background: var(--ink-3);
+}
+
+.speak-btn {
+  border-color: var(--ink-3);
+}
+
+/* ---------- Exercise runner ---------- */
+
+.xr-page {
+  min-height: 100dvh;
+}
+
+.xr {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  min-width: 0;
+}
+
+.xr__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.xr__progress {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.xr__progress .bar {
+  flex: 1;
+}
+
+.xr__count {
+  min-width: 3.5em;
+  text-align: right;
+}
+
+.xr__shape {
+  color: #5a5348;
+  margin-bottom: var(--space-2);
+}
+
+.xr__prompt-text {
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* The no-shift contract: answer and feedback share ONE grid cell. The stage takes whatever
+   height is left on the screen, so it is the same in both states. */
+.xr__stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 240px;
+}
+
+.xr__pane {
+  grid-area: 1 / 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.xr__answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.xr__field {
+  flex: 1;
+  min-height: 88px;
+}
+
+.xr__error {
+  min-height: 20px;
+  color: var(--cream);
+}
+
+.xr__feedback {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.xr__pane[aria-hidden='true'] {
+  visibility: hidden;
+}
+
+.xr__verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.xr__yours {
+  color: var(--cream-2);
+  overflow-wrap: anywhere;
+}
+
+.xr__corrected-row {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.xr__corrected {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  padding-top: var(--space-2);
+}
+
+.xr__tags {
+  flex-wrap: wrap;
+}
+
+.xr__action {
+  flex: none;
+}
+
+/* ---------- Summary and placement ---------- */
+
+.sum-score {
+  font-family: var(--font-display);
+  font-size: 56px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.sum-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.sum-counts strong {
+  display: block;
+  font-size: 22px;
+}
+
+.sum-rewards {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.sum-rewards strong {
+  font-size: 22px;
+}
+
+.moment--tap {
+  border: 0;
+  width: 100%;
+  color: var(--cream);
+  font: inherit;
+}
+
+.moment__rank {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.moment__bonus {
+  font-size: 20px;
+  color: var(--absinthe);
+}
+
+.pl-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+}

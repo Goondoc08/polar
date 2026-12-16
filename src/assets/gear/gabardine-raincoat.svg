@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <path d="M80 88 L120 88 L138 98 L152 226 L142 228 L138 150 L142 300 L58 300 L62 150 L58 228 L48 226 L62 98 Z" fill="currentColor"/>
+  <path d="M82 88 L100 100 L118 88" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <path d="M100 100 L100 300" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+  <path d="M70 226 L90 234 M130 226 L110 234" stroke="var(--sil-bg, #14110f)" stroke-width="2" fill="none"/>
+</svg>

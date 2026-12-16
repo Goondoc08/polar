@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="97" y="122" width="6" height="5" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="100" cy="140" r="13" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="100" cy="140" r="10" fill="var(--sil-bg, #14110f)"/>
+  <path d="M100 140 V132 M100 140 H106" stroke="var(--sil-accent, #9bc53d)" stroke-width="2" fill="none"/>
+  <path d="M104 123 Q110 116 116 121" stroke="var(--sil-accent, #9bc53d)" stroke-width="2" fill="none"/>
+  <path d="M84 140 H88 M112 140 H116 M88 128 L91 130 M112 128 L109 130 M88 152 L91 150 M112 152 L109 150" stroke="var(--sil-accent, #9bc53d)" stroke-width="2" fill="none"/>
+</svg>

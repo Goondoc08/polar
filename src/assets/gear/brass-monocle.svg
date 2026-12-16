@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 400">
+  <rect x="96" y="119" width="8" height="7" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="100" cy="138" r="12" fill="var(--sil-accent, #9bc53d)"/>
+  <circle cx="100" cy="138" r="8" fill="var(--sil-bg, #14110f)"/>
+  <path d="M100 150 Q100 162 108 162 Q114 160 112 152" stroke="var(--sil-accent, #9bc53d)" stroke-width="2" fill="none"/>
+</svg>
