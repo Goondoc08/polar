@@ -57,3 +57,11 @@ describe('prompt builders', () => {
     expect(user).toContain('Je suis allé');
   });
 });
+
+describe('grade prompt rules', () => {
+  it('asks for a tag on minor and wrong, and relaxes tu/vous when "you" is ambiguous', () => {
+    const { system } = buildGradePrompt({ shape: 'translate', prompt: 'P', reference: 'R', answer: 'A', nodeTitle: 'T' });
+    expect(system).toMatch(/at least one tag when the verdict is minor or wrong/);
+    expect(system).toMatch(/accept both tu and vous/);
+  });
+});

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { LlmError } from '../api/types';
 import { speakFrench } from '../audio/speak';
 import type { Attempt, Card } from '../domain/types';
 import { AccentRow } from './AccentRow';
@@ -95,7 +96,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const [answer, setAnswer] = useState('');
   const [phase, setPhase] = useState<Phase>('answering');
   const [result, setResult] = useState<Attempt | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; settings: boolean } | null>(null);
   const [advancing, setAdvancing] = useState(false);
 
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -161,7 +162,10 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       setDone((d) => [...d, attempt]);
       setPhase('feedback');
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.');
+      setError({
+        message: e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.',
+        settings: e instanceof LlmError && (e.kind === 'no_key' || e.kind === 'auth'),
+      });
       setPhase('answering');
     }
   }
@@ -252,7 +256,13 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
           />
           <AccentRow onInsert={insertAccent} />
           <p className="small xr__error" role={error ? 'alert' : undefined}>
-            {error ?? ''}
+            {error?.message ?? ''}
+            {error?.settings ? (
+              <>
+                {' '}
+                <a href="#/settings">Open Settings</a>
+              </>
+            ) : null}
           </p>
         </div>
 
@@ -273,7 +283,11 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
                 <p lang="fr" className="xr__yours">{result.answer}</p>
               </div>
               {result.verdict === 'pending' ? (
-                <p>Saved — will be graded when you&apos;re back online.</p>
+                <p>
+                  {result.explanation === 'busy'
+                    ? 'Saved — the service is busy; this will be graded shortly.'
+                    : "Saved — will be graded when you're back online."}
+                </p>
               ) : (
                 <>
                   <div>

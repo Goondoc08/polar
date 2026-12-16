@@ -7,6 +7,7 @@ import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from '../components/Bar';
 import { Detective } from '../components/Detective';
 import { ErrorState, Loading } from '../components/States';
+import { formatFrancs } from '../domain/format';
 
 function GearIcon() {
   return (
@@ -83,7 +84,7 @@ export default function Home() {
       <section className="home__facts">
         <div>
           <p className="label">Purse</p>
-          <p className="home__num">{snapshot.francs} francs</p>
+          <p className="home__num">{formatFrancs(snapshot.francs)}</p>
         </div>
         <div>
           <p className="label">Reviews due</p>

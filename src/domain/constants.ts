@@ -51,8 +51,8 @@ export const RANK_TITLES: string[] = [
 export const MASTERY_LINE = 80;
 /** Reviewed cards a node needs before its strength rests fully on real evidence. */
 export const MASTERY_CARD_TARGET = 4;
-/** A card counts at full weight once its FSRS stability reaches this many days. */
-export const FULL_STABILITY_DAYS = 2;
+/** A card counts at full weight once its FSRS stability reaches a week, which takes at least two successful reviews. */
+export const FULL_STABILITY_DAYS = 7;
 /** Manual or placement mastery fades like a single review with this stability (days). */
 export const PLACEMENT_STABILITY_DAYS = 4;
 

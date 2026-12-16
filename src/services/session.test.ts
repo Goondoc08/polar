@@ -116,21 +116,23 @@ describe('lesson session', () => {
     const pendingSummary = await getSessionSummary(db, session.id);
     expect(pendingSummary.pending).toBe(6);
 
-    expect(await gradePending(db, llm, T0 + 1000)).toEqual({ graded: 0, remaining: 6 });
+    const stuck = await gradePending(db, llm, T0 + 1000);
+    expect(stuck).toMatchObject({ graded: 0, remaining: 6 });
+    expect(stuck.error?.kind).toBe('offline');
     llm.failWith(null);
-    expect(await gradePending(db, llm, T0 + 1000)).toEqual({ graded: 6, remaining: 0 });
+    expect(await gradePending(db, llm, T0 + 1000)).toEqual({ graded: 6, remaining: 0, error: null });
 
     const snap = await loadSnapshot(db, T0 + 1000);
-    // 5 correct + 1 wrong = 52 xp, plus node mastered (100 xp, 50 francs) and the rank-2 bonus (100 francs).
-    expect(snap.xp).toBe(152);
+    // 5 correct + 1 wrong = 52 xp. One review each is not mastery, so no node or rank rewards yet.
+    expect(snap.xp).toBe(52);
     expect(snap.cards.every((c) => c.fsrs.reps === 1)).toBe(true);
     const row = (await db.sessions.get(session.id))!;
     expect(row.score).toBe(5);
-    expect(row.xpEarned).toBe(152);
-    expect(row.francsEarned).toBe(5 + 20 + 50 + 100);
+    expect(row.xpEarned).toBe(52);
+    expect(row.francsEarned).toBe(5 + 20);
     // idempotent
-    expect(await gradePending(db, llm, T0 + 2000)).toEqual({ graded: 0, remaining: 0 });
-    expect((await loadSnapshot(db, T0 + 2000)).xp).toBe(152);
+    expect(await gradePending(db, llm, T0 + 2000)).toEqual({ graded: 0, remaining: 0, error: null });
+    expect((await loadSnapshot(db, T0 + 2000)).xp).toBe(52);
   });
 
   it('falls back to a reviews-only session when generation fails and reviews are due', async () => {
@@ -144,6 +146,67 @@ describe('lesson session', () => {
     const s2 = await startLessonSession(db, llm, { now: T0 + DAY_MS });
     expect(s2.nodeId).toBeNull();
     expect(s2.cardIds).toHaveLength(6);
+  });
+
+  it('only offline and busy generation failures fall back to reviews', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s1 = await startLessonSession(db, llm, { now: T0 });
+    await answerAll(db, llm, s1.id, (r) => r);
+    await finishSession(db, s1.id, T0);
+
+    llm.failWith('busy');
+    expect((await startLessonSession(db, llm, { now: T0 + DAY_MS })).nodeId).toBeNull();
+    await abandonSession(db, (await db.sessions.filter((x) => x.finishedAt === null).first())!.id);
+
+    for (const kind of ['no_key', 'auth', 'bad_output', 'refused', 'other'] as const) {
+      llm.failWith(kind);
+      await expect(startLessonSession(db, llm, { now: T0 + DAY_MS })).rejects.toMatchObject({ kind });
+    }
+  });
+
+  it('keeps only requested shapes and no more than the requested count', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm({
+      generated: (req) => {
+        const n = req.counts.translate ?? 0;
+        const good = Array.from({ length: n + 2 }, (_, i) => ({ shape: 'translate' as const, prompt: `EN ${i}`, reference: `FR ${i}` }));
+        return [{ shape: 'dictation' as const, prompt: 'stray', reference: 'stray' }, ...good];
+      },
+    });
+    const s = await startLessonSession(db, llm, { now: T0 });
+    const cards = await getSessionCards(db, s);
+    expect(cards.every((c) => c.shape !== 'dictation')).toBe(true);
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.length).toBeLessThanOrEqual(6);
+  });
+
+  it('treats a reply with no requested shape as bad_output', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm({ generated: () => [{ shape: 'dictation', prompt: 'x', reference: 'x' }] });
+    await expect(startLessonSession(db, llm, { now: T0 })).rejects.toMatchObject({ kind: 'bad_output' });
+    expect(await db.sessions.count()).toBe(0);
+  });
+
+  it('queues a busy answer, but drops the attempt and rethrows other errors', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s = await startLessonSession(db, llm, { now: T0 });
+    const cards = await getSessionCards(db, s);
+    const input = { sessionId: s.id, cardId: cards[0].id, answer: 'x', now: T0 };
+
+    llm.failWith('busy');
+    const queued = await submitAnswer(db, llm, input);
+    expect(queued).toMatchObject({ verdict: 'pending', explanation: 'busy' });
+    await db.attempts.delete(queued.id);
+
+    for (const kind of ['no_key', 'auth', 'bad_output', 'refused', 'other'] as const) {
+      llm.failWith(kind);
+      await expect(submitAnswer(db, llm, input)).rejects.toMatchObject({ kind });
+      expect(await db.attempts.count()).toBe(0);
+    }
+    llm.failWith(null);
+    expect((await submitAnswer(db, llm, input)).verdict).toBe('wrong');
   });
 
   it('rejects with the LlmError when generation fails and nothing is due', async () => {

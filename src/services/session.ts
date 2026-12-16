@@ -83,6 +83,11 @@ function newSession(
   };
 }
 
+/** Only these failures are about reaching the service; anything else is shown at once. */
+function isQueueable(e: LlmError): boolean {
+  return e.kind === 'offline' || e.kind === 'busy';
+}
+
 async function findUnfinishedLesson(db: PolarDb): Promise<Session | null> {
   const open = await db.sessions
     .filter((s) => s.kind === 'lesson' && s.finishedAt === null)
@@ -161,10 +166,18 @@ export async function startLessonSession(
         focusTag,
         avoidPrompts: snap.cards.filter((c) => c.nodeId === node.id).map((c) => c.prompt),
       });
-      generated = generated.slice(0, missingPlan.length);
+      // Keep only shapes that were asked for, and no more of each than were asked for.
+      const wanted = countShapes(missingPlan);
+      const taken: Partial<Record<ExerciseShape, number>> = {};
+      generated = generated.filter((ex) => {
+        const n = taken[ex.shape] ?? 0;
+        if (n >= (wanted[ex.shape] ?? 0)) return false;
+        taken[ex.shape] = n + 1;
+        return true;
+      });
       if (generated.length === 0) throw new LlmError('bad_output', 'The model returned no exercises.');
     } catch (e) {
-      if (e instanceof LlmError && dueCards.length > 0) return reviewsOnly();
+      if (e instanceof LlmError && isQueueable(e) && dueCards.length > 0) return reviewsOnly();
       throw e;
     }
   }
@@ -246,7 +259,16 @@ export async function submitAnswer(
     const grade = await gradeCard(db, llm, card, answer);
     return await applyGrade(db, attempt.row.id, grade, now);
   } catch (e) {
-    if (e instanceof LlmError) return attempt.row;
+    if (e instanceof LlmError && isQueueable(e)) {
+      // Queued. A busy queue is marked in `explanation` (empty on a pending row otherwise)
+      // so the feedback can say why; grading overwrites it.
+      if (e.kind !== 'busy') return attempt.row;
+      const queued: Attempt = { ...attempt.row, explanation: 'busy' };
+      await db.attempts.put(queued);
+      return queued;
+    }
+    // Not a connectivity problem: drop the placeholder so the learner can fix it and retry.
+    await db.attempts.delete(attempt.row.id);
     throw e;
   }
 }
@@ -304,11 +326,12 @@ export async function gradePending(
   db: PolarDb,
   llm: LlmClient,
   now: number,
-): Promise<{ graded: number; remaining: number }> {
+): Promise<{ graded: number; remaining: number; error: LlmError | null }> {
   const pending = (await db.attempts.where('verdict').equals('pending').toArray()).sort(
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
   );
   let graded = 0;
+  let error: LlmError | null = null;
   const affected = new Set<string>();
   for (const attempt of pending) {
     if (!attempt.cardId) continue;
@@ -321,6 +344,7 @@ export async function gradePending(
       affected.add(attempt.sessionId);
     } catch (e) {
       if (!(e instanceof LlmError)) throw e;
+      error = e;
       if (e.kind === 'offline' || e.kind === 'no_key' || e.kind === 'auth') break;
       // busy / bad_output / refused / other: leave this one queued, try the rest.
     }
@@ -330,7 +354,7 @@ export async function gradePending(
     if (s && s.finishedAt !== null) await settleSession(db, sessionId, now);
   }
   const remaining = await db.attempts.where('verdict').equals('pending').count();
-  return { graded, remaining };
+  return { graded, remaining, error };
 }
 
 export async function finishSession(db: PolarDb, sessionId: string, now: number): Promise<void> {

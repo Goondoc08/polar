@@ -14,7 +14,7 @@ const view = (
   strength = 0,
   cefr: Cefr = 'A1',
   order = 1,
-): NodeView => ({ node: makeNode({ id, cefr, order }), strength, status, reviewedCards: 0 });
+): NodeView => ({ node: makeNode({ id, cefr, order }), strength, evidenceMastered: false, status, reviewedCards: 0 });
 
 /** A reviewed card whose due date is `daysAgo` days before NOW. */
 function dueCard(id: string, daysAgo: number): Card {

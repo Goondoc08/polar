@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { makeDb, T0 } from '../test/serviceHarness';
 import { createFakeLlm } from '../test/fakeLlm';
 import { addReward, addRewards, settleSession } from './rewards';
+import { updateSettings } from '../db/seed';
+import { finishPlacement, setManualMastery, startPlacement } from './placement';
 import { finishSession, startLessonSession, submitAnswer } from './session';
 import { loadSnapshot } from './snapshot';
 
@@ -11,6 +13,9 @@ async function masterG1(db: Awaited<ReturnType<typeof makeDb>>) {
   const cards = await db.cards.bulkGet(session.cardIds);
   for (const c of cards) {
     await submitAnswer(db, llm, { sessionId: session.id, cardId: c!.id, answer: c!.reference, now: T0 });
+    // One review is not enough for full weight; stand in for repeated reviews.
+    const fresh = (await db.cards.get(c!.id))!;
+    await db.cards.update(c!.id, { fsrs: { ...fresh.fsrs, stability: 30 } });
   }
   await finishSession(db, session.id, T0);
   return session;
@@ -58,6 +63,43 @@ describe('rewards', () => {
     expect(francs.every((r) => r.amount === 100)).toBe(true);
     expect(rankUps.filter((r) => r.currency === 'parcel')).toHaveLength(3);
     expect((await loadSnapshot(db, T0)).parcels).toBe(3);
+  });
+
+  it('pays no node_mastered after a clean placement followed by one lesson', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const p = await startPlacement(db, llm, T0);
+    for (const id of p.cardIds) {
+      await submitAnswer(db, llm, { sessionId: p.id, cardId: id, answer: (await db.cards.get(id))!.reference, now: T0 });
+    }
+    await finishPlacement(db, p.id, T0);
+    const session = await startLessonSession(db, llm, { now: T0 });
+    for (const id of session.cardIds) {
+      const card = (await db.cards.get(id))!;
+      await submitAnswer(db, llm, { sessionId: session.id, cardId: id, answer: card.reference, now: T0 });
+    }
+    await finishSession(db, session.id, T0);
+    expect(await db.rewards.where('reason').equals('node_mastered').count()).toBe(0);
+  });
+
+  it('pays no node_mastered when a hand-marked node is only mastered with the manual credit', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    await updateSettings(db, { sessionLength: 3 });
+    await setManualMastery(db, 'g1', true, T0);
+    const session = await startLessonSession(db, llm, { now: T0, preferredNodeId: 'g1' });
+    expect(session.cardIds.length).toBeLessThan(4);
+    for (const id of session.cardIds) {
+      const card = (await db.cards.get(id))!;
+      await submitAnswer(db, llm, { sessionId: session.id, cardId: id, answer: card.reference, now: T0 });
+      const fresh = (await db.cards.get(id))!;
+      await db.cards.update(id, { fsrs: { ...fresh.fsrs, stability: 30 } });
+    }
+    await finishSession(db, session.id, T0);
+    const view = (await loadSnapshot(db, T0)).views.find((v) => v.node.id === 'g1')!;
+    expect(view.status).toBe('mastered');
+    expect(view.evidenceMastered).toBe(false);
+    expect(await db.rewards.where('reason').equals('node_mastered').count()).toBe(0);
   });
 
   it('ignores an unknown session', async () => {

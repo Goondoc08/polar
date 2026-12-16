@@ -2,7 +2,7 @@ import { makeCard, makeNode } from '../test/factories';
 import { MASTERY_LINE } from './constants';
 import { DAY_MS } from './dates';
 import { newFsrsState, reviewCard } from './fsrs';
-import { buildNodeViews, cardScore, masteredBands, nodeStrength } from './strength';
+import { buildNodeViews, cardScore, evidenceStrength, masteredBands, nodeStrength } from './strength';
 import type { Card } from './types';
 
 const T0 = new Date(2026, 5, 1, 9).getTime();
@@ -22,8 +22,13 @@ describe('cardScore', () => {
     const s = reviewCard(newFsrsState(T0), 'correct', T0);
     const c = makeCard({ fsrs: s });
     const score = cardScore(c, T0);
-    expect(score).toBeGreaterThan(0.5);
-    expect(score).toBeLessThanOrEqual(1);
+    expect(score).toBeGreaterThan(0.3);
+    // One review is not a well-known card: stability is under a week.
+    expect(score).toBeLessThan(0.6);
+  });
+  it('a card reviewed repeatedly counts at full weight', () => {
+    const c = reviewed('n1', 3, T0);
+    expect(cardScore(c, T0)).toBeGreaterThan(0.95);
   });
   it('a Good card is due later than now', () => {
     const s = reviewCard(newFsrsState(T0), 'correct', T0);
@@ -85,14 +90,33 @@ describe('buildNodeViews', () => {
     expect(buildNodeViews([a], [], new Set(), T0)[0].status).toBe('available');
   });
   it('a once-mastered prereq stays met after it fades', () => {
+    const a = makeNode({ order: 1 });
+    const b = makeNode({ order: 2, prereqIds: [a.id] });
+    const cards = [1, 2, 3, 4].map(() => reviewed(a.id, 4, T0));
+    const late = T0 + 300 * DAY_MS;
+    const faded = buildNodeViews([a, b], cards, new Set(), late);
+    expect(faded[0].status).toBe('practicing');
+    expect(faded[1].status).toBe('locked');
+    const kept = buildNodeViews([a, b], cards, new Set([a.id]), late);
+    expect(kept[1].status).toBe('available');
+  });
+  it('a hand-marked or placement-mastered prereq stays met after its strength fades', () => {
     const a = makeNode({ order: 1, manualStatus: 'mastered', manualAt: T0 });
     const b = makeNode({ order: 2, prereqIds: [a.id] });
     const late = T0 + 90 * DAY_MS;
-    const faded = buildNodeViews([a, b], [], new Set(), late);
-    expect(faded[0].status).toBe('practicing');
-    expect(faded[1].status).toBe('locked');
-    const kept = buildNodeViews([a, b], [], new Set([a.id]), late);
-    expect(kept[1].status).toBe('available');
+    const views = buildNodeViews([a, b], [], new Set(), late);
+    expect(views[0].status).toBe('practicing');
+    expect(views[1].status).toBe('available');
+  });
+  it('evidenceMastered ignores manual credit', () => {
+    const manual = makeNode({ order: 1, manualStatus: 'mastered', manualAt: T0 });
+    const real = makeNode({ order: 2 });
+    const cards = [1, 2, 3, 4].map(() => reviewed(real.id, 4, T0));
+    const [m, r] = buildNodeViews([manual, real], cards, new Set(), T0);
+    expect(m.status).toBe('mastered');
+    expect(m.evidenceMastered).toBe(false);
+    expect(r.evidenceMastered).toBe(true);
+    expect(evidenceStrength(manual, [], T0)).toBe(0);
   });
   it('a mastered node drops to practicing once its cards are overdue', () => {
     const n = makeNode();

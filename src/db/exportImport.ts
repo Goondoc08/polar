@@ -1,3 +1,4 @@
+import { defaultSettings } from '../domain/constants';
 import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
 import { SCHEMA_VERSION, TABLE_NAMES, type PolarDb } from './db';
 
@@ -44,14 +45,35 @@ export async function exportAll(db: PolarDb, now: number): Promise<ExportFile> {
   );
 }
 
+type Row = Record<string, unknown>;
+type Check = (r: Row) => string | null;
+
+const isStr = (v: unknown) => typeof v === 'string';
+const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+const isObj = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Build a row check from field names and type tests; returns the first bad field name. */
+function fields(spec: Record<string, (v: unknown) => boolean>): Check {
+  return (r) => Object.keys(spec).find((k) => !spec[k](r[k])) ?? null;
+}
+
+const ROW_CHECKS: Partial<Record<(typeof TABLE_NAMES)[number], Check>> = {
+  nodes: fields({ type: isStr, title: isStr }),
+  cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: isNum }),
+  sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray }),
+  attempts: fields({ nodeId: isStr, sessionId: isStr, verdict: isStr, errorTags: Array.isArray }),
+  rewards: fields({ currency: isStr, amount: isNum }),
+  inventory: fields({ itemId: isStr }),
+};
+
 export function parseExport(data: unknown): ExportFile {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     throw new Error('This is not a Polar export file.');
   }
   const f = data as Record<string, unknown>;
   if (f.app !== 'polar') throw new Error('This file was not made by Polar (the "app" field is not "polar").');
-  if (typeof f.schemaVersion !== 'number' || !Number.isFinite(f.schemaVersion)) {
-    throw new Error('This export file has no schema version, so it cannot be imported safely.');
+  if (typeof f.schemaVersion !== 'number' || !Number.isInteger(f.schemaVersion) || f.schemaVersion < 1) {
+    throw new Error('This export file has no valid schema version, so it cannot be imported safely.');
   }
   if (f.schemaVersion > SCHEMA_VERSION) {
     throw new Error(
@@ -71,13 +93,27 @@ export function parseExport(data: unknown): ExportFile {
       if (typeof row !== 'object' || row === null || typeof (row as { id?: unknown }).id !== 'string') {
         throw new Error(`Row ${i + 1} of the "${name}" table has no text id.`);
       }
+      const bad = ROW_CHECKS[name]?.(row as Row);
+      if (bad) throw new Error(`Row ${i + 1} of the "${name}" table has a missing or invalid "${bad}" field.`);
     });
   }
+  const settingsRows = t.settings as Row[];
+  if (settingsRows.length !== 1 || settingsRows[0].id !== 'settings') {
+    throw new Error('The settings in this export file are not valid (expected exactly one settings row).');
+  }
+  const defaults = defaultSettings(localDateString(Date.now()));
+  const given = settingsRows[0] as Partial<Settings>;
+  const settings: Settings = {
+    ...defaults,
+    ...given,
+    models: { ...defaults.models, ...(isObj(given.models) ? given.models : {}) },
+    id: 'settings',
+  };
   return {
     app: 'polar',
     schemaVersion: f.schemaVersion,
     exportedAt: typeof f.exportedAt === 'string' ? f.exportedAt : '',
-    tables: t as unknown as ExportFile['tables'],
+    tables: { ...(t as unknown as ExportFile['tables']), settings: [settings] },
   };
 }
 

@@ -24,6 +24,8 @@ export interface FakeLlm extends LlmClient {
 export interface FakeLlmOptions {
   /** Replace the generated placement items (e.g. to test unknown node ids). */
   placementItems?: PlacementItem[];
+  /** Replace the generated lesson exercises (e.g. to test a stray shape). */
+  generated?: (req: Parameters<LlmClient['generateExercises']>[0]) => GeneratedExercise[];
 }
 
 const SHAPE_ORDER: ExerciseShape[] = ['translate', 'situation', 'dictation', 'reading'];
@@ -45,6 +47,7 @@ export function createFakeLlm(opts: FakeLlmOptions = {}): FakeLlm {
     async generateExercises(req) {
       calls.generateExercises++;
       guard();
+      if (opts.generated) return opts.generated(req);
       const out: GeneratedExercise[] = [];
       for (const shape of SHAPE_ORDER) {
         for (let i = 0; i < (req.counts[shape] ?? 0); i++) {

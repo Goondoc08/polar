@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { getLlmClient, LlmError } from '../api';
-import { startLessonSession } from '../services/session';
+import { abandonSession, startLessonSession } from '../services/session';
 import { setManualMastery } from '../services/placement';
 import type { NodeView } from '../domain/strength';
 import { useSnapshot } from '../hooks/useSnapshot';
@@ -56,6 +56,18 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
       );
       setBusy(false);
     }
+  }
+
+  async function discardAndPractice() {
+    if (!activeSession) return;
+    setProblem('');
+    try {
+      await abandonSession(db, activeSession.id);
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : 'Could not discard the session.');
+      return;
+    }
+    await practice();
   }
 
   async function toggleMastery() {
@@ -124,6 +136,15 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
               <button type="button" className="btn btn--primary btn--block" onClick={() => navigate('/session')}>
                 Resume
               </button>
+              <button
+                type="button"
+                className="btn btn--block"
+                disabled={locked || busy || !snapshot}
+                onClick={discardAndPractice}
+              >
+                Discard it and practise this
+              </button>
+              <p className="small muted">Unanswered questions are dropped; graded answers are kept.</p>
             </>
           ) : (
             <>

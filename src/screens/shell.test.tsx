@@ -35,7 +35,9 @@ vi.mock('../seed', async (importOriginal) => {
 
 import { App } from '../App';
 import { db, TABLE_NAMES } from '../db/db';
-import { setLlmClientOverride } from '../api';
+import { getLlmClient, setLlmClientOverride } from '../api';
+import { getSettings } from '../db/seed';
+import { startLessonSession } from '../services/session';
 
 beforeEach(async () => {
   setLlmClientOverride(null);
@@ -82,6 +84,35 @@ describe('app shell', () => {
     await user.type(field, '9');
     await user.tab();
     await waitFor(async () => expect((await db.settings.get('settings'))?.sessionLength).toBe(9));
+  });
+
+  it('saves text fields on change, without waiting for blur', async () => {
+    const user = userEvent.setup();
+    await skipToHome(user);
+    await user.click(screen.getByRole('link', { name: /settings/i }));
+    const name = await screen.findByLabelText(/detective name/i);
+    await user.type(name, ' Maigret ');
+    await waitFor(async () => expect((await db.settings.get('settings'))?.detectiveName).toBe('Maigret'));
+    await user.type(screen.getByLabelText(/anthropic api key/i), 'sk-abc');
+    await waitFor(async () => expect((await db.settings.get('settings'))?.apiKey).toBe('sk-abc'));
+    await user.type(screen.getByLabelText(/generation model/i), 'x');
+    await waitFor(async () => expect((await db.settings.get('settings'))?.models.generation).toMatch(/x$/));
+  });
+
+  it('discards the open session from a node sheet and starts a new one', async () => {
+    const user = userEvent.setup();
+    await skipToHome(user);
+    const first = await startLessonSession(db, getLlmClient(await getSettings(db)), { now: Date.now() });
+    await user.click(screen.getByRole('link', { name: /^map$/i }));
+    await user.click(await screen.findByRole('button', { name: /first stop/i }));
+    expect(await screen.findByText('A session is already in progress.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard it and practise this' }));
+    await waitFor(async () => {
+      const open = await db.sessions.filter((x) => x.finishedAt === null).toArray();
+      expect(open).toHaveLength(1);
+      expect(open[0].id).not.toBe(first.id);
+    });
+    expect(await db.sessions.get(first.id)).toBeUndefined();
   });
 
   it('lists nodes on the Map and opens the teaching note', async () => {

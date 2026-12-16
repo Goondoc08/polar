@@ -14,23 +14,34 @@ export function cardScore(card: Card, now: number): number {
   return retrievability(card.fsrs, now) * Math.min(1, card.fsrs.stability / FULL_STABILITY_DAYS);
 }
 
-/** 0..100 integer. */
-export function nodeStrength(node: SkillNode, nodeCards: Card[], now: number): number {
+function strengthOf(node: SkillNode, nodeCards: Card[], now: number, withManual: boolean): number {
   const reviewed = nodeCards.filter((c) => c.fsrs.reps > 0);
   const cov = Math.min(1, reviewed.length / MASTERY_CARD_TARGET);
   const cardMean = reviewed.length
     ? reviewed.reduce((sum, c) => sum + cardScore(c, now), 0) / reviewed.length
     : 0;
   const manual =
-    node.manualStatus === 'mastered' && node.manualAt != null
+    withManual && node.manualStatus === 'mastered' && node.manualAt != null
       ? retrievabilityFor(PLACEMENT_STABILITY_DAYS, (now - node.manualAt) / DAY_MS)
       : 0;
   return Math.round(100 * (cov * cardMean + (1 - cov) * manual));
 }
 
+/** 0..100 integer. */
+export function nodeStrength(node: SkillNode, nodeCards: Card[], now: number): number {
+  return strengthOf(node, nodeCards, now, true);
+}
+
+/** Strength from reviewed cards alone, ignoring placement and hand-marked credit. */
+export function evidenceStrength(node: SkillNode, nodeCards: Card[], now: number): number {
+  return strengthOf(node, nodeCards, now, false);
+}
+
 export interface NodeView {
   node: SkillNode;
   strength: number;
+  /** True when card evidence alone clears the mastery line. */
+  evidenceMastered: boolean;
   status: NodeStatus;
   reviewedCards: number;
 }
@@ -49,10 +60,13 @@ export function buildNodeViews(
     else byNode.set(c.nodeId, [c]);
   }
   const strengths = new Map<string, number>();
+  const evidence = new Map<string, number>();
+  const nodeById = new Map(sorted.map((n) => [n.id, n]));
   const reviewedCounts = new Map<string, number>();
   for (const n of sorted) {
     const nc = byNode.get(n.id) ?? [];
     strengths.set(n.id, nodeStrength(n, nc, now));
+    evidence.set(n.id, evidenceStrength(n, nc, now));
     reviewedCounts.set(n.id, nc.filter((c) => c.fsrs.reps > 0).length);
   }
   const currentlyMastered = (id: string) => (strengths.get(id) ?? 0) >= MASTERY_LINE;
@@ -64,12 +78,17 @@ export function buildNodeViews(
     else if (reviewedCards > 0 || node.manualStatus === 'mastered') status = 'practicing';
     else if (
       node.prereqIds.some(
-        (p) => strengths.has(p) && !currentlyMastered(p) && !everMasteredIds.has(p),
+        (p) =>
+          strengths.has(p) &&
+          !currentlyMastered(p) &&
+          !everMasteredIds.has(p) &&
+          nodeById.get(p)?.manualStatus !== 'mastered',
       )
     )
       status = 'locked';
     else status = 'available';
-    return { node, strength, status, reviewedCards };
+    const evidenceMastered = (evidence.get(node.id) ?? 0) >= MASTERY_LINE;
+    return { node, strength, evidenceMastered, status, reviewedCards };
   });
 }
 

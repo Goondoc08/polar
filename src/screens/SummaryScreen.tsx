@@ -6,7 +6,8 @@ import { ErrorState, Loading } from '../components/States';
 import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import { REWARDS } from '../domain/constants';
-import { getSessionSummary, gradePending, type SessionSummary } from '../services/session';
+import { francWord, formatFrancs } from '../domain/format';
+import { getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
 import './../styles/session.css';
 
 type Loaded = { ok: true; summary: SessionSummary } | { ok: false; message: string };
@@ -18,6 +19,8 @@ export function SummaryScreen() {
   const [momentIdx, setMomentIdx] = useState(0);
   const [grading, setGrading] = useState(false);
   const [gradeNote, setGradeNote] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
 
   const data = useLiveQuery<Loaded>(async () => {
     try {
@@ -55,7 +58,7 @@ export function SummaryScreen() {
         <span className="label">New rank</span>
         <span className="label">Rank {rankUp.rank}</span>
         <span className="moment__rank">{rankUp.title}</span>
-        <span className="moment__bonus">+{REWARDS.rankUp.francs} francs</span>
+        <span className="moment__bonus">+{formatFrancs(REWARDS.rankUp.francs)}</span>
         <span className="small muted">Tap to continue</span>
       </button>
     );
@@ -69,11 +72,26 @@ export function SummaryScreen() {
     try {
       const settings = await getSettings(db);
       const r = await gradePending(db, getLlmClient(settings), Date.now());
-      if (r.remaining > 0) setGradeNote('Still no connection. They will be graded when you are back online.');
+      if (r.remaining > 0) {
+        setGradeNote(r.error?.message ?? 'Some answers are still waiting to be graded.');
+      }
     } catch (e) {
       setGradeNote(e instanceof Error ? e.message : 'Could not grade right now.');
     } finally {
       setGrading(false);
+    }
+  }
+
+  async function another() {
+    setStarting(true);
+    setStartError(null);
+    try {
+      const settings = await getSettings(db);
+      await startLessonSession(db, getLlmClient(settings), { now: Date.now() });
+      navigate('/session', { replace: true });
+    } catch (e) {
+      setStartError(e instanceof Error && e.message ? e.message : 'Could not start a session.');
+      setStarting(false);
     }
   }
 
@@ -126,13 +144,19 @@ export function SummaryScreen() {
             <strong data-testid="xp">+{s.xp}</strong> XP
           </p>
           <p className="accent">
-            <strong data-testid="francs">+{s.francs}</strong> francs
+            <strong data-testid="francs">+{s.francs}</strong> {francWord(s.francs)}
           </p>
         </div>
       </section>
 
       <section className="card stack" aria-label="Notes">
-        <p>{s.topErrorTag ? `Most missed: ${s.topErrorTag}` : s.pending > 0 ? 'Waiting on the grader.' : 'No errors — clean sheet.'}</p>
+        {s.minor + s.wrong === 0 && s.pending === 0 ? (
+          <p>No errors — clean sheet.</p>
+        ) : s.topErrorTag ? (
+          <p>Most missed: {s.topErrorTag}</p>
+        ) : s.pending > 0 ? (
+          <p>Waiting on the grader.</p>
+        ) : null}
         {s.masteredNodes.length > 0 && (
           <div className="stack">
             <p className="label">Newly mastered</p>
@@ -149,8 +173,13 @@ export function SummaryScreen() {
         <button type="button" className="btn btn--primary btn--big btn--block" onClick={() => navigate('/', { replace: true })}>
           Done
         </button>
-        <button type="button" className="btn btn--block" onClick={() => navigate('/', { replace: true })}>
-          Another session
+        {startError && (
+          <p role="alert" className="small">
+            {startError}
+          </p>
+        )}
+        <button type="button" className="btn btn--block" disabled={starting} onClick={() => void another()}>
+          {starting ? 'Setting the scene…' : 'Another session'}
         </button>
       </div>
     </main>

@@ -7,7 +7,7 @@ import { LeaveSheet } from '../components/LeaveSheet';
 import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import type { Attempt, Card, Session } from '../domain/types';
-import { finishSession, getSessionCards, submitAnswer } from '../services/session';
+import { abandonSession, finishSession, getSessionCards, submitAnswer } from '../services/session';
 import './../styles/session.css';
 
 type Loaded =
@@ -129,7 +129,22 @@ export function SessionScreen() {
         </p>
       )}
       {leaving && (
-        <LeaveSheet title="Leave this session?" onStay={() => setLeaving(false)} onLeave={() => navigate('/')} />
+        <LeaveSheet
+          title="Leave this session?"
+          onStay={() => setLeaving(false)}
+          onLeave={() => navigate('/')}
+          onDiscard={() => {
+            void (async () => {
+              try {
+                await abandonSession(db, session.id);
+                navigate('/', { replace: true });
+              } catch (e) {
+                setLeaving(false);
+                setFinishError(e instanceof Error ? e.message : 'Could not discard the session.');
+              }
+            })();
+          }}
+        />
       )}
     </main>
   );

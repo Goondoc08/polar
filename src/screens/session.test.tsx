@@ -10,6 +10,8 @@ import { ensureSeeded, getSettings, updateSettings } from '../db/seed';
 import { RANK_TITLES, REWARDS } from '../domain/constants';
 import type { Attempt } from '../domain/types';
 import { skillMapSeed } from '../seed';
+import { LlmError } from '../api/types';
+import { createFakeLlm } from '../test/fakeLlm';
 import { finishSession, getSessionCards, startLessonSession, submitAnswer } from '../services/session';
 import { makeAttempt, makeCard } from '../test/factories';
 import { PlacementScreen } from './PlacementScreen';
@@ -113,6 +115,19 @@ describe('session screen', () => {
     expect((await db.sessions.get(session.id))?.finishedAt).toBeNull();
   });
 
+  it('discards the session from the leave sheet, keeping graded answers', async () => {
+    const user = userEvent.setup();
+    const { session, cards, llm } = await newLesson();
+    await submitAnswer(db, llm, { sessionId: session.id, cardId: cards[0].id, answer: cards[0].reference, now: Date.now() });
+    renderApp('/session');
+    await user.click(await screen.findByRole('button', { name: 'Leave session' }));
+    expect(screen.getByText('Unanswered questions are dropped; graded answers are kept.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Discard session' }));
+    expect(await screen.findByText('Home screen')).toBeInTheDocument();
+    expect(await db.sessions.get(session.id)).toBeUndefined();
+    expect(await db.attempts.count()).toBe(1);
+  });
+
   it('resumes at the first unanswered card', async () => {
     const user = userEvent.setup();
     const { session, cards, llm } = await newLesson();
@@ -213,6 +228,52 @@ describe('accent row', () => {
   });
 });
 
+describe('runner errors', () => {
+  const card = makeCard({ prompt: 'Hello', reference: 'Bonjour' });
+
+  it('shows a non-connectivity error inline, keeps the text and retries', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const onSubmit = vi.fn(async (): Promise<Attempt> => {
+      if (++calls === 1) throw new LlmError('no_key', 'Add your Anthropic API key in Settings to start.');
+      return makeAttempt({ cardId: card.id, corrected: 'Bonjour', verdict: 'correct' });
+    });
+    render(<ExerciseRunner cards={[card]} attempts={[]} voice="" onSubmit={onSubmit} onDone={() => {}} />);
+    await answerCurrent(user, 'Bonjur');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Add your Anthropic API key in Settings to start.');
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '#/settings');
+    expect(screen.getByLabelText('Your French')).toHaveValue('Bonjur');
+    await user.click(actionButton());
+    expect(await screen.findByText('Correct')).toBeInTheDocument();
+  });
+
+  it('offers no Settings link for a malformed reply', async () => {
+    const user = userEvent.setup();
+    const onSubmit = async (): Promise<Attempt> => {
+      throw new LlmError('bad_output', 'The reply could not be read.');
+    };
+    render(<ExerciseRunner cards={[card]} attempts={[]} voice="" onSubmit={onSubmit} onDone={() => {}} />);
+    await answerCurrent(user, 'x');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The reply could not be read.');
+    expect(screen.queryByRole('link', { name: 'Open Settings' })).not.toBeInTheDocument();
+  });
+
+  it('says the service is busy for a busy-queued answer', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExerciseRunner
+        cards={[card]}
+        attempts={[]}
+        voice=""
+        onSubmit={async () => makeAttempt({ cardId: card.id, verdict: 'pending', answer: 'x', explanation: 'busy' })}
+        onDone={() => {}}
+      />,
+    );
+    await answerCurrent(user, 'x');
+    expect(await screen.findByText('Saved — the service is busy; this will be graded shortly.')).toBeInTheDocument();
+  });
+});
+
 describe('summary screen', () => {
   it('shows a rank-up moment before the summary', async () => {
     const user = userEvent.setup();
@@ -238,6 +299,53 @@ describe('summary screen', () => {
     await user.click(screen.getByText('Tap to continue'));
     expect(await screen.findByTestId('score')).toHaveTextContent(`${cards.length} / ${cards.length}`);
     expect(screen.getByText('No errors — clean sheet.')).toBeInTheDocument();
+  });
+
+  it('shows no clean sheet when an answer was only almost right, and no tag line without a tag', async () => {
+    const { session, cards } = await newLesson();
+    for (const [i, c] of cards.entries()) {
+      await db.attempts.add(
+        makeAttempt({ cardId: c.id, nodeId: c.nodeId, sessionId: session.id, verdict: i === 0 ? 'minor' : 'correct' }),
+      );
+    }
+    await db.sessions.update(session.id, { finishedAt: Date.now() });
+    renderApp(`/summary/${session.id}`);
+    await screen.findByTestId('score');
+    expect(screen.queryByText('No errors — clean sheet.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Most missed/)).not.toBeInTheDocument();
+  });
+
+  it('starts another session and opens it', async () => {
+    const user = userEvent.setup();
+    const { session, cards, llm } = await newLesson();
+    for (const c of cards) {
+      await submitAnswer(db, llm, { sessionId: session.id, cardId: c.id, answer: c.reference, now: Date.now() });
+    }
+    await finishSession(db, session.id, Date.now());
+    renderApp(`/summary/${session.id}`);
+    await findScore(user);
+    await user.click(screen.getByRole('button', { name: 'Another session' }));
+    expect(await screen.findByRole('region', { name: 'Prompt' })).toBeInTheDocument();
+    const open = await db.sessions.filter((x) => x.finishedAt === null).toArray();
+    expect(open).toHaveLength(1);
+    expect(open[0].id).not.toBe(session.id);
+  });
+
+  it('shows the grader error when queued answers cannot be graded', async () => {
+    const user = userEvent.setup();
+    const { session, cards } = await newLesson();
+    for (const c of cards) {
+      await db.attempts.add(
+        makeAttempt({ cardId: c.id, nodeId: c.nodeId, sessionId: session.id, verdict: 'pending', answer: c.reference }),
+      );
+    }
+    await db.sessions.update(session.id, { finishedAt: Date.now() });
+    const bad = createFakeLlm();
+    bad.failWith('auth');
+    setLlmClientOverride(bad);
+    renderApp(`/summary/${session.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Grade now' }));
+    expect(await screen.findByText('fake failure: auth')).toBeInTheDocument();
   });
 
   it('shows an error state for an unknown session', async () => {

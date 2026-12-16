@@ -38,7 +38,7 @@ export async function grantNodeMasteryRewards(
   const views = buildNodeViews(nodes, cards, ever, now);
   const out: NewReward[] = [];
   for (const v of views) {
-    if (!touched.has(v.node.id) || v.status !== 'mastered' || ever.has(v.node.id)) continue;
+    if (!touched.has(v.node.id) || !v.evidenceMastered || ever.has(v.node.id)) continue;
     const base = { sessionId, reason: 'node_mastered' as const, refId: v.node.id, createdAt: now };
     if (REWARDS.nodeMastered.xp) out.push({ ...base, currency: 'xp', amount: REWARDS.nodeMastered.xp });
     if (REWARDS.nodeMastered.francs)

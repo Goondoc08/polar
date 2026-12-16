@@ -98,6 +98,56 @@ describe('export / import', () => {
     expect(() => parseExport(noVersion)).toThrow(/schema version/);
   });
 
+  it('rejects a bad schemaVersion and malformed rows', async () => {
+    await populate();
+    const good = JSON.parse(JSON.stringify(await exportAll(db, 0)));
+    const bad = (mutate: (f: any) => void) => {
+      const f = JSON.parse(JSON.stringify(good));
+      mutate(f);
+      return f;
+    };
+    for (const v of [0, -1, 1.5, '1']) {
+      expect(() => parseExport(bad((f) => (f.schemaVersion = v)))).toThrow(/schema version/);
+    }
+    const cases: Array<[string, (f: any) => void, RegExp]> = [
+      ['no settings row', (f) => (f.tables.settings = []), /settings/],
+      ['two settings rows', (f) => f.tables.settings.push({ ...f.tables.settings[0] }), /settings/],
+      ['wrong settings id', (f) => (f.tables.settings[0].id = 'other'), /settings/],
+      ['node without title', (f) => delete f.tables.nodes[0].title, /"nodes".*"title"/],
+      ['node type', (f) => (f.tables.nodes[0].type = 3), /"nodes".*"type"/],
+      ['card without prompt', (f) => delete f.tables.cards[0].prompt, /"cards".*"prompt"/],
+      ['card fsrs', (f) => (f.tables.cards[0].fsrs = 'x'), /"cards".*"fsrs"/],
+      ['card due', (f) => (f.tables.cards[0].due = 'soon'), /"cards".*"due"/],
+      ['card nodeId', (f) => delete f.tables.cards[0].nodeId, /"cards".*"nodeId"/],
+      ['session cardIds', (f) => (f.tables.sessions[0].cardIds = 'c1'), /"sessions".*"cardIds"/],
+      ['session kind', (f) => delete f.tables.sessions[0].kind, /"sessions".*"kind"/],
+      ['attempt verdict', (f) => delete f.tables.attempts[0].verdict, /"attempts".*"verdict"/],
+      ['attempt errorTags', (f) => (f.tables.attempts[0].errorTags = null), /"attempts".*"errorTags"/],
+      ['attempt sessionId', (f) => delete f.tables.attempts[0].sessionId, /"attempts".*"sessionId"/],
+      ['reward amount', (f) => (f.tables.rewards[0].amount = '5'), /"rewards".*"amount"/],
+      ['reward currency', (f) => delete f.tables.rewards[0].currency, /"rewards".*"currency"/],
+      ['inventory itemId', (f) => delete f.tables.inventory[0].itemId, /"inventory".*"itemId"/],
+    ];
+    for (const [label, mutate, re] of cases) {
+      expect(() => parseExport(bad(mutate)), label).toThrow(re);
+    }
+  });
+
+  it('merges imported settings over the defaults', async () => {
+    await populate();
+    const file = JSON.parse(JSON.stringify(await exportAll(db, 0)));
+    file.tables.settings = [{ id: 'settings', detectiveName: 'Maigret', models: { generation: 'g-model' } }];
+    const parsed = parseExport(file);
+    const row = parsed.tables.settings[0];
+    expect(row.detectiveName).toBe('Maigret');
+    expect(row.models).toEqual({ generation: 'g-model', grading: defaultSettings('2026-01-01').models.grading });
+    expect(row.sessionLength).toBe(defaultSettings('2026-01-01').sessionLength);
+    expect(row.placementDone).toBe(false);
+
+    await importAll(db, file);
+    expect((await db.settings.get('settings'))!.cycleLength).toBe(defaultSettings('2026-01-01').cycleLength);
+  });
+
   it('names the file by local date', () => {
     expect(exportFileName(new Date(2026, 10, 5, 9).getTime())).toBe('polar-export-2026-11-05.json');
   });

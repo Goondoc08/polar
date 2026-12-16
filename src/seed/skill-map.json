@@ -49,7 +49,7 @@
     },
     {
       "id": "subjonctif-il-faut-que", "type": "grammar", "title": "Subjunctive after il faut que", "cefr": "B1", "line": "verbes", "prereqIds": ["verbes-ir-re", "vouloir-pouvoir"],
-      "teachingNote": "The subjonctif follows necessity, wish, emotion and doubt: il faut que, je veux que, il est important que, bien que. Form: take the ils present stem and add -e, -es, -e, -ions, -iez, -ent. Il faut que tu partes (you must leave); Je veux que vous veniez (I want you to come). Key irregulars: être (que je sois), avoir (que j'aie), aller (que j'aille), faire (que je fasse). Common mistake: using the indicative after que, saying il faut que je vais instead of il faut que j'aille."
+      "teachingNote": "The subjonctif follows necessity, wish, emotion and doubt: il faut que, je veux que, il est important que, and after bien que (although). Form: take the ils present stem and add -e, -es, -e, -ent; the nous and vous forms are the same as the imparfait (que nous venions, que vous veniez). Key irregulars: être (que je sois), avoir (que j'aie), aller (que j'aille), faire (que je fasse). Common mistake: using the indicative, as in il faut que je vais."
     },
     {
       "id": "futur-proche", "type": "grammar", "title": "Futur proche (aller + infinitive)", "cefr": "A1", "line": "temps", "prereqIds": ["aller-venir"],
@@ -61,7 +61,7 @@
     },
     {
       "id": "passe-compose-etre", "type": "grammar", "title": "Passé composé with être", "cefr": "A2", "line": "temps", "prereqIds": ["passe-compose-avoir"],
-      "teachingNote": "About seventeen verbs of movement or change of state take être, not avoir: aller, venir, arriver, partir, entrer, sortir, monter, descendre, rester, tomber, naître, mourir, devenir, retourner, rentrer. All reflexive verbs do too. The participle agrees with the subject: Elle est allée à Paris; Nous sommes arrivés tard (masculine group); Elles se sont levées. Common mistake: using avoir (j'ai allé instead of je suis allé), or forgetting agreement, as in elle est parti instead of elle est partie."
+      "teachingNote": "About fifteen verbs of movement or change of state take être, not avoir: aller, venir, arriver, partir, entrer, sortir, monter, descendre, rester, tomber, naître, mourir, devenir, retourner, rentrer. All reflexive verbs do too. The participle agrees with the subject: Elle est allée à Paris; Nous sommes arrivés tard (masculine group); Elles se sont levées. Common mistake: using avoir (j'ai allé instead of je suis allé), or forgetting agreement, as in elle est parti instead of elle est partie."
     },
     {
       "id": "depuis-pendant-il-y-a", "type": "grammar", "title": "Depuis, pendant, il y a", "cefr": "A2", "line": "temps", "prereqIds": ["passe-compose-avoir"],
@@ -84,7 +84,7 @@
       "teachingNote": "Use the imparfait for scene-setting, habits and ongoing states, and the passé composé for completed events or interruptions. Il pleuvait quand je suis sorti (it was raining when I went out); Je lisais quand le téléphone a sonné. Signals: souvent, d'habitude, toujours suggest imparfait; soudain, hier, une fois, tout à coup suggest passé composé. Common mistake: using one tense for a whole story, or saying j'ai été fatigué for a state in progress when j'étais fatigué is needed."
     },
     {
-      "id": "si-clauses", "type": "grammar", "title": "Si clauses", "cefr": "B1", "line": "temps", "prereqIds": ["futur-simple", "conditionnel-politesse"],
+      "id": "si-clauses", "type": "grammar", "title": "Si clauses", "cefr": "B1", "line": "temps", "prereqIds": ["conditionnel-politesse", "imparfait"],
       "teachingNote": "Si clauses express conditions. Likely: si + present, then present, futur or imperative: Si tu viens, nous mangerons ensemble (if you come, we will eat together). Hypothetical: si + imparfait, then conditionnel: Si j'avais le temps, je visiterais Marseille. Si becomes s' before il and ils: s'il pleut. Never put a futur or conditionnel directly after si. Common mistake: copying English if I will or if I would patterns, saying si je serai or si j'aurais."
     },
     {
@@ -113,7 +113,7 @@
     },
     {
       "id": "y-pronoun", "type": "grammar", "title": "The pronoun y", "cefr": "A2", "line": "pronoms", "prereqIds": ["aller-venir"],
-      "teachingNote": "Y replaces à, dans, chez or en + a place, meaning there; it can also replace à + a thing. Tu vas à Paris? Oui, j'y vais (yes, I am going there); Il habite à Nice? Oui, il y habite; Allons-y! (let's go). It goes before the verb, or before the infinitive: Je vais y aller. Penser à takes y for things: J'y pense. Common mistake: answering Oui, je vais without y, or putting y after the verb. Do not use y for people; use lui or leur."
+      "teachingNote": "Y replaces à, dans, chez or en + a place, meaning there; it can also replace à + a thing. Tu vas à Paris? Oui, j'y vais (yes, I am going there). It goes before the verb, or before the infinitive: Je vais y aller. Penser à takes y for things: J'y pense. Common mistake: answering Oui, je vais without y. Do not use y for people: with penser à use à + stressed pronoun (Je pense à lui, Je pense à elle); with verbs like parler à use lui or leur."
     },
     {
       "id": "en-pronoun", "type": "grammar", "title": "The pronoun en", "cefr": "A2", "line": "pronoms", "prereqIds": ["partitifs"],
@@ -164,11 +164,11 @@
       "teachingNote": "Other negatives replace pas: ne ... jamais (never), ne ... plus (no longer), ne ... rien (nothing), ne ... personne (nobody), ne ... pas encore (not yet). Examples: Je ne mange jamais de viande; Il n'y a plus de pain (there is no bread left); Elle ne dit rien; Je ne vois personne. Rien and personne can stand alone as answers: Rien! Personne. Common mistake: dropping ne or putting jamais before the verb without it (je jamais mange), and keeping du or des after jamais instead of de."
     },
     {
-      "id": "connecteurs", "type": "grammar", "title": "Linking words and clauses", "cefr": "B1", "line": "phrases", "prereqIds": ["passe-compose-avoir"],
+      "id": "connecteurs", "type": "grammar", "title": "Linking words and clauses", "cefr": "B1", "line": "phrases", "prereqIds": ["passe-compose-avoir", "imparfait"],
       "teachingNote": "Connectors build longer sentences and arguments: parce que (because), car (for, more written), donc (so), mais (but), alors (so, then), pourtant (yet), cependant (however), quand (when), pendant que (while), puisque (since). Examples: Je suis resté parce qu'il pleuvait; Il était fatigué, pourtant il a continué. Parce que elides to parce qu' before a vowel. Common mistake: using parce que before a noun; for because of, French needs à cause de + noun: à cause de la pluie."
     },
     {
-      "id": "discours-indirect", "type": "grammar", "title": "Reported speech", "cefr": "B1", "line": "phrases", "prereqIds": ["passe-compose-avoir", "questions-simples"],
+      "id": "discours-indirect", "type": "grammar", "title": "Reported speech", "cefr": "B1", "line": "phrases", "prereqIds": ["questions-simples", "imparfait"],
       "teachingNote": "Indirect speech reports what someone said or asked. Statements use dire que: Il dit qu'il a faim. Yes/no questions use demander si: Elle demande si le train est en retard. Other questions keep the word: Il demande où est la gare. Qu'est-ce que becomes ce que: Je ne sais pas ce que tu veux. After a past verb, tenses shift back: Il a dit qu'il était fatigué. Common mistake: omitting que (He said he was tired) or keeping question order and intonation."
     },
     {
@@ -185,7 +185,7 @@
     },
     {
       "id": "famille", "type": "vocabulary", "title": "Family and people", "cefr": "A1", "line": "mots-jour", "prereqIds": [],
-      "teachingNote": "Core words: la famille, le père (father), la mère (mother), le frère (brother), la sœur (sister), le fils (son), la fille (daughter or girl), les parents, le mari (husband), la femme (wife or woman), l'ami, l'amie (friend), les enfants (children), le grand-père, la grand-mère. Examples: J'ai deux sœurs; Mon frère est marié. Common mistake: les parents means mother and father only, not relatives in general; for relatives use la famille or les proches."
+      "teachingNote": "Core words: la famille, le père (father), la mère (mother), le frère (brother), la sœur (sister), le fils (son), la fille (daughter or girl), les parents, le mari (husband), la femme (wife or woman), l'ami, l'amie (friend), les enfants (children), le grand-père, la grand-mère. Examples: J'ai deux sœurs; Mon frère est marié. Common mistake: les parents usually means mother and father; relatives in general are la famille or les proches."
     },
     {
       "id": "meteo-saisons", "type": "vocabulary", "title": "Weather and seasons", "cefr": "A2", "line": "mots-jour", "prereqIds": ["jours-heures"],

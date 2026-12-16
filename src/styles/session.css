@@ -32,8 +32,14 @@
 
 /* ---------- Exercise runner ---------- */
 
+/* A definite height, so the stage's 1fr row is the space left on the screen and long feedback
+   scrolls inside its pane instead of growing the page. Session and Placement share this. */
 .xr-page {
-  min-height: 100dvh;
+  flex: none;
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .xr {
@@ -46,6 +52,7 @@
 }
 
 .xr__top {
+  flex: none;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -68,6 +75,16 @@
   text-align: right;
 }
 
+/* Capped, so a long prompt scrolls itself and never pushes the stage or the button. */
+.xr__prompt {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 34vh;
+  max-height: 34dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .xr__shape {
   color: #5a5348;
   margin-bottom: var(--space-2);
@@ -82,11 +99,11 @@
 /* The no-shift contract: answer and feedback share ONE grid cell. The stage takes whatever
    height is left on the screen, so it is the same in both states. */
 .xr__stage {
-  flex: 1;
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  min-height: 240px;
+  min-height: 176px;
 }
 
 .xr__pane {

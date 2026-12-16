@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
-import { updateSettings } from '../db/seed';
+import { ensureSeeded, updateSettings } from '../db/seed';
+import { skillMapSeed } from '../seed';
 import { downloadExport, importAll, parseExport, readImportFile } from '../db/exportImport';
 import { DEFAULT_MODELS } from '../domain/constants';
 import type { Settings } from '../domain/types';
@@ -70,6 +71,14 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
     void updateSettings(db, patch);
   };
 
+  const saveModels = (generation: string, grading: string) =>
+    save({
+      models: {
+        generation: generation.trim() || DEFAULT_MODELS.generation,
+        grading: grading.trim() || DEFAULT_MODELS.grading,
+      },
+    });
+
   const [apiKey, setApiKey] = useState(initial.apiKey);
   const [showKey, setShowKey] = useState(false);
   const [genModel, setGenModel] = useState(initial.models.generation);
@@ -101,6 +110,7 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
     setConfirm(null);
     try {
       await importAll(db, data);
+      await ensureSeeded(db, skillMapSeed, Date.now());
       setNotice({ ok: true, text: 'Import finished. Your data has been replaced.' });
       onReload();
     } catch (e) {
@@ -146,8 +156,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
             type="text"
             autoComplete="off"
             value={name}
-            onChange={(e) => setName(e.target.value)}
-            onBlur={() => save({ detectiveName: name.trim() })}
+            onChange={(e) => {
+              setName(e.target.value);
+              save({ detectiveName: e.target.value.trim() });
+            }}
+            onBlur={() => setName((n) => n.trim())}
           />
         </div>
       </section>
@@ -166,8 +179,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
               type={showKey ? 'text' : 'password'}
               autoComplete="off"
               value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              onBlur={() => save({ apiKey: apiKey.trim() })}
+              onChange={(e) => {
+                setApiKey(e.target.value);
+                save({ apiKey: e.target.value.trim() });
+              }}
+              onBlur={() => setApiKey((k) => k.trim())}
             />
             <button type="button" className="btn" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)}>
               {showKey ? 'Hide' : 'Show'}
@@ -200,8 +216,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
             autoCorrect="off"
             spellCheck={false}
             value={genModel}
-            onChange={(e) => setGenModel(e.target.value)}
-            onBlur={() => save({ models: { generation: genModel.trim() || DEFAULT_MODELS.generation, grading: gradeModel.trim() || DEFAULT_MODELS.grading } })}
+            onChange={(e) => {
+              setGenModel(e.target.value);
+              saveModels(e.target.value, gradeModel);
+            }}
+            onBlur={() => setGenModel((m) => m.trim())}
           />
         </div>
         <div className="field">
@@ -216,8 +235,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
             autoCorrect="off"
             spellCheck={false}
             value={gradeModel}
-            onChange={(e) => setGradeModel(e.target.value)}
-            onBlur={() => save({ models: { generation: genModel.trim() || DEFAULT_MODELS.generation, grading: gradeModel.trim() || DEFAULT_MODELS.grading } })}
+            onChange={(e) => {
+              setGradeModel(e.target.value);
+              saveModels(genModel, e.target.value);
+            }}
+            onBlur={() => setGradeModel((m) => m.trim())}
           />
         </div>
         <button
