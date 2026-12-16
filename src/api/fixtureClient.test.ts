@@ -36,6 +36,22 @@ describe('fixture generateExercises', () => {
     expect(second.every((e) => !a.has(e.prompt))).toBe(true);
   });
 
+  it('does not serve a dictation sentence, or a reading question, the node already has while unused ones remain', async () => {
+    const first = await client.generateExercises({ ...base, node: node('A1'), counts: { dictation: 3, reading: 2 } });
+    const avoid = first.map((e) => (e.shape === 'dictation' ? e.reference : e.prompt));
+    const second = await client.generateExercises({
+      ...base, node: node('A1'), counts: { dictation: 3, reading: 2 }, avoidPrompts: avoid,
+    });
+    const taken = new Set(avoid);
+    for (const e of second) expect(taken.has(e.shape === 'dictation' ? e.reference : e.prompt)).toBe(false);
+    expect(second.filter((e) => e.shape === 'dictation')).toHaveLength(3);
+    // The fixed instruction in the list means nothing: it must not block every dictation.
+    const withInstruction = await client.generateExercises({
+      ...base, node: node('A1'), counts: { dictation: 2 }, avoidPrompts: ['Listen and type what you hear.'],
+    });
+    expect(withInstruction).toHaveLength(2);
+  });
+
   it('never fails when the pool runs out: reuses with a numeric suffix, still unique', async () => {
     const out = await client.generateExercises({ ...base, node: node('B1', 'situation'), counts: { reading: 15, translate: 80 } });
     expect(out.filter((e) => e.shape === 'reading')).toHaveLength(15);

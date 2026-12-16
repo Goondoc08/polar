@@ -4,7 +4,14 @@ import type { GeneratedExercise, GradeResult, LlmClient, NodeBrief } from '../ap
 import type { PolarDb } from '../db/db';
 import { RANK_TITLES, RECENT_ATTEMPTS_FOR_TAGS, REWARDS, SESSION_MIX, TOP_ERROR_TAGS_IN_PROMPT } from '../domain/constants';
 import { newFsrsState, reviewCard } from '../domain/fsrs';
-import { pickSession, topErrorTags } from '../domain/picker';
+import {
+  chooseReviews,
+  kindOfShape,
+  pickSession,
+  requiredKinds,
+  topErrorTags,
+  type ExerciseKind,
+} from '../domain/picker';
 import { answerReward } from '../domain/progression';
 import { masteredBands } from '../domain/strength';
 import { ERROR_TAGS } from '../domain/types';
@@ -45,24 +52,48 @@ function briefOf(node: SkillNode): NodeBrief {
 }
 
 /**
- * The kinds of a lesson's new cards. With enough new cards: one dictation, one reading, the rest
- * production. With exactly two: one production plus one dictation or reading, whichever the deck
- * has fewer of (a tie goes to dictation), so they alternate. One new card is production.
- * Without a French voice dictation is never planned: its slot goes to production, except in the
- * two-card case, where reading takes it so reading still turns up.
+ * The shapes of a lesson's new cards. Every session should hold all three kinds (production,
+ * dictation, reading), so the new cards first supply the kinds the chosen reviews (`covered`) do
+ * not: production, then dictation, then reading; the rest of the slots are production. When all
+ * kinds are already covered and two or more slots remain, the variety rule applies: three or more
+ * get one dictation and one reading, exactly two get one production plus whichever of dictation or
+ * reading the deck has fewer of (a tie goes to dictation). When the slots cannot supply every
+ * missing kind, production comes first and the others by that same deck balance.
+ * Without a French voice dictation is not planned.
  */
 export function shapePlan(
   node: SkillNode,
   newCount: number,
   deck: { dictation: number; reading: number } = { dictation: 0, reading: 0 },
   speechAvailable = true,
+  covered: Iterable<ExerciseKind> = [],
 ): ExerciseShape[] {
+  const have = new Set(covered);
+  const missing = requiredKinds(speechAvailable).filter((k) => !have.has(k));
   const listening: ExerciseShape[] = [];
-  if (newCount >= SESSION_MIX.bothFrom) {
-    if (speechAvailable) listening.push(...Array<ExerciseShape>(SESSION_MIX.dictation).fill('dictation'));
-    listening.push(...Array<ExerciseShape>(SESSION_MIX.reading).fill('reading'));
-  } else if (newCount === SESSION_MIX.alternateAt) {
-    listening.push(speechAvailable && deck.dictation <= deck.reading ? 'dictation' : 'reading');
+  if (missing.length === 0) {
+    if (newCount >= SESSION_MIX.bothFrom) {
+      if (speechAvailable) listening.push(...Array<ExerciseShape>(SESSION_MIX.dictation).fill('dictation'));
+      listening.push(...Array<ExerciseShape>(SESSION_MIX.reading).fill('reading'));
+    } else if (newCount === SESSION_MIX.alternateAt) {
+      listening.push(speechAvailable && deck.dictation <= deck.reading ? 'dictation' : 'reading');
+    }
+  } else {
+    let kinds = missing;
+    if (kinds.length > newCount) {
+      const rest = kinds
+        .filter((k) => k !== 'production')
+        .sort((x, y) => {
+          const dx = x === 'listening' ? deck.dictation : deck.reading;
+          const dy = y === 'listening' ? deck.dictation : deck.reading;
+          return dx - dy || (x === 'listening' ? -1 : 1);
+        });
+      kinds = [...kinds.filter((k) => k === 'production'), ...rest].slice(0, newCount);
+    }
+    for (const k of kinds) {
+      if (k === 'listening') listening.push('dictation');
+      else if (k === 'reading') listening.push('reading');
+    }
   }
   const productionCount = Math.max(0, newCount - listening.length);
   const production: ExerciseShape[] =
@@ -75,9 +106,8 @@ export function shapePlan(
   return [...production, ...listening];
 }
 
-type Kind = 'production' | 'listening' | 'reading';
-const kindOf = (shape: ExerciseShape): Kind =>
-  shape === 'dictation' ? 'listening' : shape === 'reading' ? 'reading' : 'production';
+type Kind = ExerciseKind;
+const kindOf = kindOfShape;
 
 /**
  * Orders a session so the kinds alternate where they can. Each step takes from the kind with the
@@ -106,6 +136,16 @@ function countShapes(plan: ExerciseShape[]): Partial<Record<ExerciseShape, numbe
   const counts: Partial<Record<ExerciseShape, number>> = {};
   for (const s of plan) counts[s] = (counts[s] ?? 0) + 1;
   return counts;
+}
+
+/** What an existing card is known by in the "do not repeat" list: its sentence or question, never the fixed dictation instruction. */
+function avoidText(c: Card): string {
+  return c.shape === 'dictation' ? c.reference : c.prompt;
+}
+
+function isUsable(ex: GeneratedExercise): boolean {
+  if (!ex.prompt?.trim() || !ex.reference?.trim()) return false;
+  return ex.shape !== 'reading' || !!ex.passage?.trim();
 }
 
 function makeCard(nodeId: string, ex: GeneratedExercise, now: number, offset: number): Card {
@@ -174,6 +214,7 @@ export async function startLessonSession(
   const focusTag = opts.focusTag ?? null;
   const snap = await loadSnapshot(db, now);
   const sessionLength = snap.settings.sessionLength;
+  const speechAvailable = opts.speechAvailable ?? true;
   const pick = pickSession({
     views: snap.views,
     cards: snap.cards,
@@ -181,6 +222,7 @@ export async function startLessonSession(
     now,
     preferredNodeId: opts.preferredNodeId,
     allNew: focusTag !== null,
+    speechAvailable,
   });
   const node = pick.nodeId ? snap.nodes.find((n) => n.id === pick.nodeId) ?? null : null;
 
@@ -189,7 +231,8 @@ export async function startLessonSession(
     .sort((a, b) => a.fsrs.due - b.fsrs.due);
 
   const reviewsOnly = async (): Promise<Session> => {
-    const ids = dueCards.slice(0, sessionLength).map((c) => c.id);
+    const chosen = chooseReviews(dueCards, sessionLength, 0, speechAvailable);
+    const ids = interleaveByKind(chosen).map((c) => c.id);
     const session = newSession(now, ids, null, null);
     return db.transaction('rw', db.sessions, async () => {
       const raced = await findUnfinishedLesson(db);
@@ -208,7 +251,9 @@ export async function startLessonSession(
     dictation: snap.cards.filter((c) => c.shape === 'dictation').length,
     reading: snap.cards.filter((c) => c.shape === 'reading').length,
   };
-  const plan = shapePlan(node, pick.newCount, deck, opts.speechAvailable ?? true);
+  const byId = new Map(snap.cards.map((c) => [c.id, c]));
+  const reviewCards = pick.reviewCardIds.map((id) => byId.get(id)).filter((c): c is Card => !!c);
+  const plan = shapePlan(node, pick.newCount, deck, speechAvailable, reviewCards.map((c) => kindOf(c.shape)));
 
   // Reuse this node's never-answered cards (cached from a session that was abandoned).
   const answeredSessionIds = new Set(snap.attempts.map((a) => a.sessionId));
@@ -236,12 +281,13 @@ export async function startLessonSession(
         masteredBands: masteredBands(snap.views),
         topErrorTags: topErrorTags(snap.attempts, TOP_ERROR_TAGS_IN_PROMPT, RECENT_ATTEMPTS_FOR_TAGS),
         focusTag,
-        avoidPrompts: snap.cards.filter((c) => c.nodeId === node.id).map((c) => c.prompt),
+        avoidPrompts: snap.cards.filter((c) => c.nodeId === node.id).map(avoidText),
       });
-      // Keep only shapes that were asked for, and no more of each than were asked for.
+      // Keep only shapes that were asked for, and no more of each than were asked for, and
+      // nothing the learner could not work with (an empty prompt or reference, a reading without a passage).
       const wanted = countShapes(missingPlan);
       const taken: Partial<Record<ExerciseShape, number>> = {};
-      generated = generated.filter((ex) => {
+      generated = generated.filter(isUsable).filter((ex) => {
         const n = taken[ex.shape] ?? 0;
         if (n >= (wanted[ex.shape] ?? 0)) return false;
         taken[ex.shape] = n + 1;
@@ -255,8 +301,6 @@ export async function startLessonSession(
   }
 
   const newCards = generated.map((ex, i) => makeCard(node.id, ex, now, i));
-  const byId = new Map(snap.cards.map((c) => [c.id, c]));
-  const reviewCards = pick.reviewCardIds.map((id) => byId.get(id)).filter((c): c is Card => !!c);
   const cardIds = interleaveByKind([...reviewCards, ...reused, ...newCards]).map((c) => c.id);
   const session = newSession(now, cardIds, node.id, focusTag);
 
@@ -368,7 +412,8 @@ export async function applyGrade(
       ...attempt,
       verdict: grade.verdict,
       corrected: grade.corrected,
-      errorTags: grade.errorTags,
+      // A reading slip is a comprehension error, not a grammar one: it never feeds the tag log.
+      errorTags: attempt.shape === 'reading' ? [] : grade.errorTags,
       explanation: grade.explanation,
     };
     await db.attempts.put(updated);
@@ -533,7 +578,7 @@ export async function getSessionSummary(db: PolarDb, sessionId: string): Promise
   };
 
   const tagCounts = new Map<ErrorTag, number>();
-  for (const a of attempts) for (const t of a.errorTags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+  for (const a of attempts) for (const t of a.shape === 'reading' ? [] : a.errorTags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
   const topErrorTag =
     ERROR_TAGS.filter((t) => (tagCounts.get(t) ?? 0) > 0).sort(
       (a, b) => tagCounts.get(b)! - tagCounts.get(a)!,

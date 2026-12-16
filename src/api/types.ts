@@ -23,7 +23,10 @@ export interface GenerateRequest {
   topErrorTags: ErrorTag[];
   /** Set when the session targets one error tag (started from Stats). */
   focusTag?: ErrorTag | null;
-  /** Prompts the learner already has for this node, so the model does not repeat them. */
+  /**
+   * What the learner already has for this node, so the model does not repeat it: the prompt of a
+   * translate or situation card, the sentence of a dictation card, the question of a reading card.
+   */
   avoidPrompts?: string[];
 }
 

@@ -1,4 +1,5 @@
-import { isSpeechAvailable, speakFrench } from '../audio/speak';
+import { speakFrench } from '../audio/speak';
+import { useFrenchVoice } from '../hooks/useFrenchVoice';
 import './../styles/session.css';
 
 export function SpeakButton({
@@ -10,7 +11,8 @@ export function SpeakButton({
   voice?: string;
   label?: string;
 }) {
-  if (!isSpeechAvailable() || !text.trim()) return null;
+  const hasVoice = useFrenchVoice();
+  if (!hasVoice || !text.trim()) return null;
   return (
     <button
       type="button"

@@ -7,18 +7,23 @@ import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import { REWARDS } from '../domain/constants';
 import { francWord, formatFrancs, SHAPE_LABEL } from '../domain/format';
-import type { Card } from '../domain/types';
+import type { Attempt, Card } from '../domain/types';
 import { getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
-import { isSpeechAvailable } from '../audio/speak';
+import { whenVoicesReady } from '../audio/speak';
+import { SpeakButton } from '../components/SpeakButton';
 import { Stamp } from '../components/Stamp';
 import './../styles/session.css';
 import './../styles/dossier.css';
 
 const VERDICT_WORD = { correct: 'Correct', minor: 'Almost', wrong: 'Not quite', pending: 'Waiting' } as const;
 
-/** What to show for an exercise afterwards: the sentence for dictation, the question for reading. */
-function exerciseText(card: Card): string {
-  return card.shape === 'dictation' ? card.reference : card.prompt;
+/**
+ * What to show for an exercise afterwards: the sentence for dictation once it has been graded (an
+ * unanswered one must not give the sentence away), the question for reading, the prompt otherwise.
+ */
+function exerciseText(card: Card, attempt: Attempt | undefined): string {
+  if (card.shape !== 'dictation') return card.prompt;
+  return attempt && attempt.verdict !== 'pending' ? card.reference : 'Listen and type what you hear.';
 }
 
 type Loaded = { ok: true; summary: SessionSummary } | { ok: false; message: string };
@@ -40,6 +45,8 @@ export function SummaryScreen() {
       return { ok: false, message: e instanceof Error ? e.message : 'Could not load this summary.' };
     }
   }, [sessionId, retry]);
+
+  const voice = useLiveQuery(async () => (await db.settings.get('settings'))?.voice ?? '', []) ?? '';
 
   if (!data) {
     return (
@@ -125,7 +132,7 @@ export function SummaryScreen() {
     setStartError(null);
     try {
       const settings = await getSettings(db);
-      await startLessonSession(db, getLlmClient(settings), { now: Date.now(), speechAvailable: isSpeechAvailable() });
+      await startLessonSession(db, getLlmClient(settings), { now: Date.now(), speechAvailable: await whenVoicesReady() });
       navigate('/session', { replace: true });
     } catch (e) {
       setStartError(e instanceof Error && e.message ? e.message : 'Could not start a session.');
@@ -233,12 +240,29 @@ export function SummaryScreen() {
           <ul className="plain-list sum-list">
             {s.cards.map((c) => {
               const attempt = s.attempts.find((a) => a.cardId === c.id);
+              const french = c.shape === 'dictation' && !!attempt && attempt.verdict !== 'pending';
+              const isProduction = c.shape === 'translate' || c.shape === 'situation';
               return (
                 <li key={c.id} className="sum-item" data-shape={c.shape}>
                   <span className="label">{SHAPE_LABEL[c.shape]}</span>
-                  <span lang={c.shape === 'dictation' ? 'fr' : undefined} className="sum-item__text">
-                    {exerciseText(c)}
-                  </span>
+                  {c.shape === 'dictation' && french ? (
+                    <div className="row sum-item__french">
+                      <span lang="fr" className="sum-item__text">
+                        {c.reference}
+                      </span>
+                      <SpeakButton text={c.reference} voice={voice} label="Play the sentence" />
+                    </div>
+                  ) : (
+                    <span className="sum-item__text">{exerciseText(c, attempt)}</span>
+                  )}
+                  {isProduction && attempt && attempt.verdict !== 'pending' && attempt.corrected.trim() && (
+                    <div className="row sum-item__french">
+                      <span lang="fr" className="sum-item__text">
+                        {attempt.corrected}
+                      </span>
+                      <SpeakButton text={attempt.corrected} voice={voice} label="Play the correct version" />
+                    </div>
+                  )}
                   <span className="small muted">{attempt ? VERDICT_WORD[attempt.verdict] : 'Not answered'}</span>
                 </li>
               );

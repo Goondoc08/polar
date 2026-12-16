@@ -109,4 +109,14 @@ describe('error tags', () => {
     expect(r[0].count).toBe(0);
     expect(errorTagCounts(attempts, 0)[1].count).toBe(2);
   });
+  it('ignores reading attempts in both the recent tags and the counts', () => {
+    const attempts = [
+      makeAttempt({ createdAt: 10, shape: 'reading', verdict: 'wrong', errorTags: [t[1]] }),
+      makeAttempt({ createdAt: 11, shape: 'translate', verdict: 'wrong', errorTags: [t[2]] }),
+    ];
+    expect(topErrorTags(attempts, 5, 100)).toEqual([t[2]]);
+    const counts = errorTagCounts(attempts, 0);
+    expect(counts[1].count).toBe(0);
+    expect(counts[2].count).toBe(1);
+  });
 });

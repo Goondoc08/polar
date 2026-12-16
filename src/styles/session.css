@@ -10,7 +10,7 @@
 
 .accent-row__key {
   flex: 1 1 0;
-  min-width: 44px;
+  min-width: 0;
   min-height: var(--tap);
   padding: 0;
   background: var(--ink-2);
@@ -76,12 +76,13 @@
 }
 
 /* One definite height for every kind of prompt (translate, dictation, reading), so the stage and
-   the action button sit in the same place on every card. Content that does not fit scrolls
-   inside the box; a reading passage scrolls on its own and keeps its question in view. */
+   the action button sit in the same place on every card. The box is kept short so the feedback
+   pane below has room (about 270px at 360x640). Content that does not fit scrolls inside the box;
+   a reading passage scrolls on its own, keeps its question in view, and opens whole in a sheet. */
 .xr__prompt {
   flex: none;
-  height: clamp(200px, 38vh, 320px);
-  height: clamp(200px, 38dvh, 320px);
+  height: clamp(180px, 31vh, 300px);
+  height: clamp(180px, 31dvh, 300px);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -154,6 +155,27 @@
   justify-content: space-between;
   /* The play button is 48px tall; pull it into the paper's padding so the row stays slim. */
   margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+}
+
+.xr__reading-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.xr__open {
+  min-height: var(--tap);
+  padding-inline: var(--space-3);
+}
+
+.xr__sheet-head {
+  justify-content: space-between;
+}
+
+.xr__sheet-passage {
+  font-size: 18px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .xr__reading-head .speak-btn {
@@ -346,5 +368,16 @@
 }
 
 .sum-item__text {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.sum-item__french .sum-item__text {
+  flex: 1;
+}
+
+/* A French sentence with its play button: the row is at least as tall as the 48px button. */
+.sum-item__french {
+  min-height: var(--tap);
+  justify-content: space-between;
 }

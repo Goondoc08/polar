@@ -8,7 +8,7 @@ import { errorTagCounts } from '../domain/picker';
 import { accuracyTrend, overallAccuracy, topTag, trendSummary } from '../domain/stats';
 import type { TrendDay } from '../domain/stats';
 import { startLessonSession } from '../services/session';
-import { isSpeechAvailable } from '../audio/speak';
+import { whenVoicesReady } from '../audio/speak';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Empty, ErrorState, Loading } from '../components/States';
 import './../styles/stats.css';
@@ -138,7 +138,7 @@ export default function Stats() {
     setBusy(true);
     setProblem(null);
     try {
-      await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), focusTag: top, speechAvailable: isSpeechAvailable() });
+      await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), focusTag: top, speechAvailable: await whenVoicesReady() });
       navigate('/session');
     } catch (e) {
       if (e instanceof LlmError) setProblem({ message: e.message, kind: e.kind });

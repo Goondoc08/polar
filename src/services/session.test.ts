@@ -45,8 +45,8 @@ describe('lesson session', () => {
     // Four production cards, one dictation and one reading, interleaved (never dictation first).
     expect(cards.map((c) => c.shape)).toEqual(['translate', 'reading', 'translate', 'dictation', 'translate', 'situation']);
 
-    // 3 correct, 1 minor, 2 wrong
-    const verdicts = ['', '', '', '~', 'x', 'y'];
+    // 3 correct, 1 minor, 2 wrong (the dictation card, at index 3, is graded on the device and a stray "~" is just punctuation)
+    const verdicts = ['', '', '~', '', 'x', 'y'];
     await answerAll(db, llm, session.id, (ref, i) => (verdicts[i] === '' ? ref : verdicts[i] === '~' ? ref + '~' : 'nope'));
     await finishSession(db, session.id, T0);
 
@@ -302,5 +302,73 @@ describe('lesson session', () => {
     expect(llm.generateRequests.at(-1)?.focusTag).toBe('negation');
     const cached = new Set(s1.cardIds);
     expect(s2.cardIds.some((id) => cached.has(id))).toBe(false);
+  });
+
+  it('drops unusable generated items: an empty prompt or reference, a reading with no passage', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm({
+      generated: () => [
+        { shape: 'reading', prompt: 'Q?', reference: 'A', passage: '  ' },
+        { shape: 'reading', prompt: 'Q2?', reference: 'A2' },
+        { shape: 'translate', prompt: '', reference: 'FR' },
+        { shape: 'translate', prompt: 'EN', reference: ' ' },
+        { shape: 'translate', prompt: 'EN ok', reference: 'FR ok' },
+        { shape: 'reading', prompt: 'Q3?', reference: 'A3', passage: 'Un passage.' },
+      ],
+    });
+    const s = await startLessonSession(db, llm, { now: T0 });
+    const cards = await getSessionCards(db, s);
+    expect(cards.map((c) => c.prompt).sort()).toEqual(['EN ok', 'Q3?']);
+  });
+
+  it('treats a reply with only unusable items as bad_output', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm({
+      generated: () => [
+        { shape: 'reading', prompt: 'Q?', reference: 'A', passage: '' },
+        { shape: 'translate', prompt: '', reference: '' },
+      ],
+    });
+    await expect(startLessonSession(db, llm, { now: T0 })).rejects.toMatchObject({ kind: 'bad_output' });
+    expect(await db.sessions.count()).toBe(0);
+  });
+
+  it('lists what the node already has to avoid: sentences for dictation, questions for reading, never the instruction', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s1 = await startLessonSession(db, llm, { now: T0 });
+    const first = await getSessionCards(db, s1);
+    await answerAll(db, llm, s1.id, (r) => r);
+    await finishSession(db, s1.id, T0);
+    await startLessonSession(db, llm, { now: T0 + DAY_MS });
+    const avoid = llm.generateRequests.at(-1)!.avoidPrompts ?? [];
+    const dictation = first.find((c) => c.shape === 'dictation')!;
+    const reading = first.find((c) => c.shape === 'reading')!;
+    const translate = first.find((c) => c.shape === 'translate')!;
+    expect(avoid).toContain(dictation.reference);
+    expect(avoid).toContain(reading.prompt);
+    expect(avoid).toContain(translate.prompt);
+    expect(avoid).not.toContain(dictation.prompt);
+    expect(avoid).not.toContain('Listen and type what you hear.');
+  });
+
+  it('never logs error tags for a reading answer, even if the grader returns some', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s = await startLessonSession(db, llm, { now: T0 });
+    const reading = (await getSessionCards(db, s)).find((c) => c.shape === 'reading')!;
+    const a = await submitAnswer(db, llm, { sessionId: s.id, cardId: reading.id, answer: 'nonsense', now: T0 });
+    expect(a.verdict).toBe('wrong');
+    expect(a.errorTags).toEqual([]);
+  });
+
+  it('a wrong dictation answer logs no error tag', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const s = await startLessonSession(db, llm, { now: T0 });
+    const dictation = (await getSessionCards(db, s)).find((c) => c.shape === 'dictation')!;
+    const a = await submitAnswer(db, llm, { sessionId: s.id, cardId: dictation.id, answer: 'zzz qqq', now: T0 });
+    expect(a.verdict).toBe('wrong');
+    expect(a.errorTags).toEqual([]);
   });
 });

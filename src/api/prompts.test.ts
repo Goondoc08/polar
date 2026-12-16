@@ -64,4 +64,22 @@ describe('grade prompt rules', () => {
     expect(system).toMatch(/at least one tag when the verdict is minor or wrong/);
     expect(system).toMatch(/accept both tu and vous/);
   });
+
+  it('generate words the avoid list as sentences and questions, and holds dictation to what can be heard', () => {
+    const { user } = buildGeneratePrompt({
+      node, counts: { dictation: 1 }, masteredBands: [], topErrorTags: [], avoidPrompts: ['Je suis fatigué ce soir.'],
+    });
+    expect(user).toContain('Do not reuse or closely paraphrase these existing sentences and questions:');
+    expect(user).toContain('- Je suis fatigué ce soir.');
+    expect(user).not.toContain('existing prompts');
+    for (const s of ['numbers out as words', 'clock times in digits', 'proper nouns that are hard to spell', 'ils mangent', 'by ear']) {
+      expect(user).toContain(s);
+    }
+  });
+
+  it('grade tells the model that reading answers carry no error tags', () => {
+    const { system } = buildGradePrompt({ shape: 'reading', prompt: 'Q', reference: 'R', answer: 'A', nodeTitle: 'T' });
+    expect(system).toContain('except for reading exercises');
+    expect(system).toContain('always empty');
+  });
 });

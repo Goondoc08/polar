@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { LlmError } from '../api/types';
-import { isSpeechAvailable, speakFrench, stopSpeaking } from '../audio/speak';
+import { speakFrench, stopSpeaking } from '../audio/speak';
+import { useFrenchVoice } from '../hooks/useFrenchVoice';
 import { DICTATION_SLOW_RATE } from '../domain/constants';
 import { SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
 import { AccentRow } from './AccentRow';
+import { Sheet } from './Sheet';
 import { SpeakButton } from './SpeakButton';
 import './../styles/session.css';
 
@@ -70,11 +72,21 @@ function PlayIcon({ size }: { size: number }) {
 }
 
 /** What the learner is asked. One branch per exercise kind; all sit in the same fixed-height box. */
-function PromptBody({ card, voice }: { card: Card; voice: string }) {
+function PromptBody({
+  card,
+  voice,
+  hasVoice,
+  onOpenPassage,
+}: {
+  card: Card;
+  voice: string;
+  hasVoice: boolean;
+  onOpenPassage: () => void;
+}) {
   switch (card.shape) {
     case 'dictation': {
       // The sentence stays hidden until grading, unless there is no voice to hear it with.
-      const canSpeak = isSpeechAvailable();
+      const canSpeak = hasVoice;
       return (
         <div className="xr__prompt-body">
           <p className="label xr__shape">{SHAPE_LABEL.dictation}</p>
@@ -116,7 +128,12 @@ function PromptBody({ card, voice }: { card: Card; voice: string }) {
         <div className="xr__reading">
           <div className="xr__reading-head">
             <p className="label xr__shape">{SHAPE_LABEL.reading}</p>
-            <SpeakButton text={card.passage ?? ''} voice={voice} label="Read the passage aloud" />
+            <div className="xr__reading-actions">
+              <button type="button" className="btn xr__open" onClick={onOpenPassage}>
+                Open passage
+              </button>
+              <SpeakButton text={card.passage ?? ''} voice={voice} label="Read the passage aloud" />
+            </div>
           </div>
           <div className="xr__passage-wrap">
             <div className="xr__passage" lang="fr" tabIndex={0} role="region" aria-label="Passage">
@@ -150,7 +167,9 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const [result, setResult] = useState<Attempt | null>(null);
   const [error, setError] = useState<{ message: string; settings: boolean } | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  const [passageOpen, setPassageOpen] = useState(false);
 
+  const hasVoice = useFrenchVoice();
   const textRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
   const caretRef = useRef<number | null>(null);
@@ -182,7 +201,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const cardReference = card?.reference;
   useEffect(() => {
     if (!cardId) return;
-    if (cardShape === 'dictation' && isSpeechAvailable() && cardReference) {
+    if (cardShape === 'dictation' && hasVoice && cardReference) {
       void speakFrench(cardReference, { voice });
     }
     return () => stopSpeaking();
@@ -256,6 +275,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       return;
     }
     setIdx(idx + 1);
+    setPassageOpen(false);
     setAnswer('');
     setResult(null);
     setPhase('answering');
@@ -295,7 +315,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       </div>
 
       <section className="paper xr__prompt" aria-label="Prompt" key={card.id}>
-        <PromptBody card={card} voice={voice} />
+        <PromptBody card={card} voice={voice} hasVoice={hasVoice} onOpenPassage={() => setPassageOpen(true)} />
       </section>
 
       {/* One grid cell holds both the answer and the feedback, stacked. Only visibility changes
@@ -349,10 +369,6 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
                 <VerdictGlyph verdict={result.verdict} />
                 <span>{VERDICT_WORD[result.verdict]}</span>
               </p>
-              <div>
-                <p className="label">Your answer</p>
-                <p lang={isReading ? undefined : 'fr'} className="xr__yours">{result.answer}</p>
-              </div>
               {result.verdict === 'pending' ? (
                 <p>
                   {result.explanation === 'busy'
@@ -374,6 +390,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
                       )}
                     </div>
                   </div>
+                  {result.explanation && <p className="muted">{result.explanation}</p>}
                   {result.errorTags.length > 0 && (
                     <div className="row xr__tags">
                       {result.errorTags.map((t) => (
@@ -383,9 +400,12 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
                       ))}
                     </div>
                   )}
-                  {result.explanation && <p className="muted">{result.explanation}</p>}
                 </>
               )}
+              <div>
+                <p className="label">Your answer</p>
+                <p lang={isReading ? undefined : 'fr'} className="xr__yours">{result.answer}</p>
+              </div>
             </div>
           )}
         </div>
@@ -400,6 +420,21 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       >
         {actionLabel}
       </button>
+
+      {passageOpen && isReading && (
+        <Sheet label="Passage" onClose={() => setPassageOpen(false)}>
+          <div className="row xr__sheet-head">
+            <p className="label">{SHAPE_LABEL.reading}</p>
+            <SpeakButton text={card.passage ?? ''} voice={voice} label="Play the passage" />
+          </div>
+          <p lang="fr" className="xr__sheet-passage">
+            {card.passage}
+          </p>
+          <button type="button" className="btn btn--primary btn--block" onClick={() => setPassageOpen(false)}>
+            Close
+          </button>
+        </Sheet>
+      )}
     </div>
   );
 }

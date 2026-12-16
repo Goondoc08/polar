@@ -59,7 +59,7 @@ export function createFakeLlm(opts: FakeLlmOptions = {}): FakeLlm {
           n++;
           out.push({
             shape,
-            prompt: `EN ${n}`,
+            prompt: shape === 'dictation' ? 'Listen and type what you hear.' : `EN ${n}`,
             reference: `FR ${n}`,
             ...(shape === 'reading' ? { passage: `PASSAGE ${n}` } : {}),
           });

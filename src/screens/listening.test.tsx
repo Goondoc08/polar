@@ -14,6 +14,7 @@ const speech = vi.hoisted(() => ({
 
 vi.mock('../audio/speak', () => ({
   isSpeechAvailable: () => speech.available,
+  hasFrenchVoice: () => speech.available,
   speakFrench: speech.speakFrench,
   stopSpeaking: speech.stopSpeaking,
   listFrenchVoices: () => [],
@@ -209,5 +210,71 @@ describe('layout is the same for every kind', () => {
     expect(prompt).not.toMatch(/max-height/);
     expect(css.match(/\.xr__passage \{[^}]*\}/)![0]).toMatch(/overflow-y: auto/);
     expect(css).toMatch(/\.xr__passage-wrap::after/);
+  });
+});
+
+describe('reading passage sheet', () => {
+  it('opens the whole passage in a sheet with its own play button and a Close button', async () => {
+    const user = userEvent.setup();
+    runner(reading());
+    await user.click(screen.getByRole('button', { name: 'Open passage' }));
+    const sheet = screen.getByRole('dialog', { name: 'Passage' });
+    expect(within(sheet).getByText(PASSAGE)).toHaveAttribute('lang', 'fr');
+    await user.click(within(sheet).getByRole('button', { name: 'Play the passage' }));
+    expect(speech.speakFrench).toHaveBeenCalledWith(PASSAGE, { voice: 'Thomas' });
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // The in-box preview is still there and scrollable.
+    expect(screen.getByRole('region', { name: 'Passage' })).toHaveTextContent(PASSAGE);
+  });
+
+  it('has no Open passage button on other kinds', () => {
+    runner(translate());
+    expect(screen.queryByRole('button', { name: 'Open passage' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the control, the prompt height and the accent row within a 360px screen', async () => {
+    const css = await readSessionCss();
+    expect(css.match(/\.xr__open \{[^}]*\}/)![0]).toMatch(/min-height: var\(--tap\)/);
+    const prompt = css.match(/\.xr__prompt \{[^}]*\}/)![0];
+    expect(prompt).toContain('height: clamp(180px, 31dvh, 300px);');
+    const key = css.match(/\.accent-row__key \{[^}]*\}/)![0];
+    expect(key).toMatch(/min-width: 0;/);
+    expect(key).toMatch(/flex: 1 1 0;/);
+    expect(key).toMatch(/min-height: var\(--tap\)/);
+  });
+});
+
+describe('feedback order', () => {
+  it('shows verdict, corrected version, explanation, tags, then your answer', async () => {
+    const user = userEvent.setup();
+    render(
+      <ExerciseRunner
+        cards={[translate()]}
+        attempts={[]}
+        voice="Thomas"
+        onSubmit={async (c, answer) =>
+          makeAttempt({
+            cardId: c.id,
+            shape: c.shape,
+            answer,
+            verdict: 'minor',
+            corrected: SENTENCE,
+            explanation: 'Mind the accent.',
+            errorTags: ['spelling and accents'],
+          })
+        }
+        onDone={() => {}}
+      />,
+    );
+    await user.click(screen.getByLabelText('Your French'));
+    await user.paste('Je suis fatigue ce soir');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByTestId('corrected');
+    const text = document.querySelector('.xr__feedback')!.textContent!;
+    const order = ['Almost', 'Correct version', SENTENCE, 'Mind the accent.', 'spelling and accents', 'Your answer', 'Je suis fatigue ce soir'];
+    const at = order.map((s) => text.indexOf(s));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 });

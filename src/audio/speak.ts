@@ -23,6 +23,11 @@ export function listFrenchVoices(): SpeechSynthesisVoice[] {
   return s.getVoices().filter((v) => v.lang.toLowerCase().startsWith('fr'));
 }
 
+/** True when the device has at least one French voice. Having speech synthesis alone is not enough to answer a dictation. */
+export function hasFrenchVoice(): boolean {
+  return listFrenchVoices().length > 0;
+}
+
 /** Calls back whenever the browser's voice list changes (it loads asynchronously on Android). */
 export function onVoicesChanged(cb: () => void): () => void {
   const s = synth();
@@ -58,4 +63,25 @@ export function speakFrench(text: string, options: SpeakOptions = {}): Promise<v
 
 export function stopSpeaking(): void {
   synth()?.cancel();
+}
+
+/**
+ * Resolves true as soon as a French voice is listed, false after `timeoutMs`. Android loads its
+ * voices late, so a session that starts on a cold load waits briefly before it plans dictation.
+ */
+export function whenVoicesReady(timeoutMs = 800): Promise<boolean> {
+  if (hasFrenchVoice()) return Promise.resolve(true);
+  if (!synth()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let off: () => void = () => {};
+    const finish = (found: boolean) => {
+      clearTimeout(timer);
+      off();
+      resolve(found);
+    };
+    const timer = setTimeout(() => finish(hasFrenchVoice()), timeoutMs);
+    off = onVoicesChanged(() => {
+      if (hasFrenchVoice()) finish(true);
+    });
+  });
 }

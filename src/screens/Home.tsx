@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { getLlmClient, LlmError } from '../api';
 import { startLessonSession } from '../services/session';
-import { isSpeechAvailable } from '../audio/speak';
+import { whenVoicesReady } from '../audio/speak';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from '../components/Bar';
 import { Detective } from '../components/Detective';
@@ -41,7 +41,7 @@ export default function Home() {
     setBusy(true);
     setProblem(null);
     try {
-      await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), speechAvailable: isSpeechAvailable() });
+      await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), speechAvailable: await whenVoicesReady() });
       navigate('/session');
     } catch (e) {
       if (e instanceof LlmError) setProblem({ message: e.message, kind: e.kind });

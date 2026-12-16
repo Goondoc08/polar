@@ -95,7 +95,7 @@ function gradeLocal(shape: ExerciseShape, answer: string, reference: string): Gr
     const ok = ref.length === 0 ? normaliseAnswer(answer) === normaliseAnswer(reference) : hits >= ref.length / 2;
     return ok
       ? { verdict: 'correct', corrected: reference, errorTags: [], explanation: EXPLAIN.correct }
-      : { verdict: 'wrong', corrected: reference, errorTags: ['vocabulary'], explanation: EXPLAIN.wrong };
+      : { verdict: 'wrong', corrected: reference, errorTags: [], explanation: EXPLAIN.wrong };
   }
   const a = normaliseAnswer(answer);
   const r = normaliseAnswer(reference);
