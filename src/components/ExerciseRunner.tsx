@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { LlmError } from '../api/types';
+import { needsSettings } from '../api/types';
 import { speakFrench, stopSpeaking } from '../audio/speak';
 import { useFrenchVoice } from '../hooks/useFrenchVoice';
 import { DICTATION_SLOW_RATE } from '../domain/constants';
@@ -251,7 +251,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
     } catch (e) {
       setError({
         message: e instanceof Error && e.message ? e.message : 'Something went wrong. Try again.',
-        settings: e instanceof LlmError && (e.kind === 'no_key' || e.kind === 'auth'),
+        settings: needsSettings(e),
       });
       setPhase('answering');
     }

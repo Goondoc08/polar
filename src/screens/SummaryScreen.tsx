@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getLlmClient } from '../api';
 import { ErrorState, Loading } from '../components/States';
 import { db } from '../db/db';
 import { getSettings } from '../db/seed';
-import { REWARDS } from '../domain/constants';
+import { REWARDS, SUMMARY_MOMENT_WINDOW_MS } from '../domain/constants';
 import { francWord, formatFrancs, SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
 import { getConversationDebrief, type ConversationDebrief } from '../services/conversation';
@@ -34,6 +34,8 @@ export function SummaryScreen() {
   const navigate = useNavigate();
   const [retry, setRetry] = useState(0);
   const [momentIdx, setMomentIdx] = useState(0);
+  /** When the screen opened: moments are judged against this, so they do not vanish mid-way. */
+  const openedAt = useRef(Date.now());
   const [grading, setGrading] = useState(false);
   const [gradeNote, setGradeNote] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -73,8 +75,11 @@ export function SummaryScreen() {
   const debrief = data.debrief;
   const caseNodeId = debrief ? s.session.nodeId : null;
 
+  // Moments play once, right after the session: a revisit later shows the plain summary.
+  const fresh = openedAt.current - (s.session.finishedAt ?? s.session.startedAt) <= SUMMARY_MOMENT_WINDOW_MS;
+
   // One full-screen moment per rank-up, before the summary.
-  const rankUp = s.rankUps[momentIdx];
+  const rankUp = fresh ? s.rankUps[momentIdx] : undefined;
   if (rankUp) {
     return (
       <button type="button" className="moment moment--tap" onClick={() => setMomentIdx((i) => i + 1)}>
@@ -88,7 +93,7 @@ export function SummaryScreen() {
   }
   // Then one moment per closed case, then one for a parcel that has arrived.
   const caseIdx = momentIdx - s.rankUps.length;
-  const closedCase = caseIdx >= 0 ? s.closedCases[caseIdx] : undefined;
+  const closedCase = fresh && caseIdx >= 0 ? s.closedCases[caseIdx] : undefined;
   if (closedCase) {
     return (
       <button type="button" className="moment moment--tap" onClick={() => setMomentIdx((i) => i + 1)}>
@@ -99,17 +104,14 @@ export function SummaryScreen() {
       </button>
     );
   }
-  if (s.parcels > 0 && caseIdx === s.closedCases.length) {
+  if (fresh && s.parcels > 0 && caseIdx === s.closedCases.length) {
     return (
       <div className="moment" role="dialog" aria-label="Parcel">
         <span className="label">A parcel has arrived</span>
         <span className="moment__text">The dealer left something at the door.</span>
         <div className="stack moment__actions">
-          <button type="button" className="btn btn--primary" onClick={() => navigate('/dossier', { replace: true })}>
-            Open it in your dossier
-          </button>
-          <button type="button" className="btn" onClick={() => setMomentIdx((i) => i + 1)}>
-            Later
+          <button type="button" className="btn btn--primary" onClick={() => setMomentIdx((i) => i + 1)}>
+            Continue
           </button>
         </div>
       </div>
@@ -211,6 +213,11 @@ export function SummaryScreen() {
               Cycle target met +{REWARDS.cycleTarget.xp} XP +{REWARDS.cycleTarget.francs} francs
             </p>
           )}
+          {s.parcels > 0 && (
+            <button type="button" className="btn btn--block" onClick={() => navigate('/dossier', { replace: true })}>
+              Open parcel in your dossier
+            </button>
+          )}
           {s.perfectCycle && (
             <p className="small accent">
               Perfect cycle +{REWARDS.perfectCycle.xp} XP +{REWARDS.perfectCycle.francs} francs +1 parcel
@@ -260,9 +267,11 @@ export function SummaryScreen() {
                   {g.entries.map((e) => (
                     <li key={e.turn} className="deb-entry">
                       <span className="label">Turn {e.turn}</span>
+                      <span className="label deb-entry__tag">You wrote</span>
                       <p lang="fr" className="deb-entry__line deb-entry__yours">
                         {e.original}
                       </p>
+                      {e.corrected.trim() && <span className="label deb-entry__tag">Better</span>}
                       {e.corrected.trim() && (
                         <div className="row sum-item__french">
                           <span lang="fr" className="sum-item__text">

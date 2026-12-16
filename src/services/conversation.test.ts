@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChatTurn } from '../api/types';
+import type { ChatTurn, Debrief, DebriefError } from '../api/types';
 import { CONVERSATION_TURNS, REWARDS } from '../domain/constants';
 import { DAY_MS } from '../domain/dates';
 import { countsForCycle } from '../domain/cycle';
@@ -15,9 +15,11 @@ import {
   loadCase,
   openConversation,
   replyInConversation,
+  requestDebrief,
+  saveConversation,
 } from './conversation';
 import { settleSession } from './rewards';
-import { getSessionSummary } from './session';
+import { getSessionSummary, startLessonSession } from './session';
 import { loadSnapshot } from './snapshot';
 
 type Db = Awaited<ReturnType<typeof makeDb>>;
@@ -82,7 +84,7 @@ describe('conversation service', () => {
       ['spelling and accents'],
     ]);
     expect(attempts.map((a) => a.corrected)).toEqual([LINES[0], 'Je voudrais du thé', 'Correct 3.', LINES[3], 'Voilà l’argent']);
-    expect(attempts[2].explanation).toBe('Wrong verb in turn 3. Wrong order in turn 3.');
+    expect(attempts[2].explanation).toBe('Wrong verb in turn 3.\nWrong order in turn 3.');
 
     // Rewards: two correct, two minor, one wrong, plus the session-complete francs, paid once.
     const xp = 2 * REWARDS.answerCorrect.xp + 2 * REWARDS.answerMinor.xp + REWARDS.answerWrong.xp;
@@ -235,5 +237,121 @@ describe('conversation service', () => {
     const snap = await loadSnapshot(db, now);
     expect(snap.sessions.find((s) => s.id === id)!.finishedAt).toBe(now);
     expect(snap.cycle.sessionsDone).toBeGreaterThanOrEqual(1);
+  });
+
+  it('requestDebrief only calls the model and saveConversation alone writes', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const node = await unlockedCase(db);
+    const history = await play(llm, node, LINES);
+    const debrief = await requestDebrief(llm, node, history);
+    expect(llm.calls.debrief).toBe(1);
+    expect(await db.sessions.count()).toBe(0);
+    expect(await db.rewards.count()).toBe(0);
+    const id = await saveConversation(db, { node, history, debrief, startedAt: T0, now: T0 });
+    expect(llm.calls.debrief).toBe(1);
+    expect(await db.attempts.where('sessionId').equals(id).count()).toBe(5);
+    await expect(requestDebrief(llm, node, [{ role: 'partner', text: 'Bonjour' }])).rejects.toThrow('nothing to debrief');
+  });
+
+  async function saveWith(errors: DebriefError[], lines: string[]) {
+    const db = await makeDb();
+    const node = await unlockedCase(db);
+    const llm = createFakeLlm();
+    const history = await play(llm, node, lines);
+    const debrief: Debrief = { summary: 'Ok.', errors };
+    const id = await saveConversation(db, { node, history, debrief, startedAt: T0, now: T0 });
+    const attempts = (await db.attempts.where('sessionId').equals(id).toArray()).sort((a, b) => a.createdAt - b.createdAt);
+    return { db, id, attempts };
+  }
+
+  const err = (p: Partial<DebriefError>): DebriefError => ({
+    turn: 1, original: 'x', corrected: 'x', errorTags: ['vocabulary'], explanation: 'e', severity: 'minor', ...p,
+  });
+
+  it('an original that matches exactly one turn wins over a wrong turn number; a repeated text falls back to the number', async () => {
+    const lines = ['Je suis content', 'Je veux un thé', 'Je suis content'];
+    const { attempts } = await saveWith(
+      [
+        err({ turn: 1, original: ' Je veux un thé ', corrected: 'Je voudrais un thé', explanation: 'polite' }),
+        err({ turn: 3, original: 'Je suis content', corrected: 'Je suis contente', explanation: 'dup text' }),
+        err({ turn: 7, original: 'not said', explanation: 'dropped' }),
+        err({ turn: 0, original: 'Je veux un thé', explanation: 'also turn 2', errorTags: ['register (tu/vous)'] }),
+      ],
+      lines,
+    );
+    expect(attempts.map((a) => a.verdict)).toEqual(['correct', 'minor', 'minor']);
+    expect(attempts[1].explanation).toBe('polite\nalso turn 2');
+    expect(attempts[2].explanation).toBe('dup text');
+    expect(attempts[0].explanation).toBe('');
+  });
+
+  it('corrected is a whole-turn correction (at least 60% of the turn), the last one, else the turn itself', async () => {
+    const turn = 'Je voudrais un cafe et un croissant';
+    const { attempts } = await saveWith(
+      [
+        err({ original: turn, corrected: 'café', errorTags: ['spelling and accents'], explanation: 'accent' }),
+        err({ original: turn, corrected: 'Je voudrais un café et un croissant', errorTags: ['vocabulary'], explanation: 'a' }),
+        err({ original: turn, corrected: 'Je voudrais un café et un croissant, s’il vous plaît', errorTags: ['word order'], explanation: 'b' }),
+        err({ original: turn, corrected: 'un café', errorTags: ['articles and partitives'], explanation: 'c' }),
+      ],
+      [turn],
+    );
+    expect(attempts[0].corrected).toBe('Je voudrais un café et un croissant, s’il vous plaît');
+    expect(attempts[0].explanation.split('\n')).toHaveLength(4);
+
+    const partial = await saveWith([err({ original: turn, corrected: 'café', explanation: 'accent' })], [turn]);
+    expect(partial.attempts[0].corrected).toBe(turn);
+    expect(partial.attempts[0].explanation).toBe('accent');
+    expect(partial.attempts[0].verdict).toBe('minor');
+  });
+
+  it('an error with no tags still counts for the verdict and appears under Other', async () => {
+    const { db, id, attempts } = await saveWith([err({ errorTags: [], severity: 'wrong', explanation: 'odd' })], ['Une phrase.']);
+    expect(attempts[0].verdict).toBe('wrong');
+    expect(attempts[0].errorTags).toEqual([]);
+    const d = await getConversationDebrief(db, id);
+    expect(d.groups.map((g) => g.tag)).toEqual([null]);
+    expect(d.groups[0].entries[0].explanation).toBe('odd');
+  });
+
+  it('keeps each error explanation in its own tag group, in the order of the tags', async () => {
+    const t = 'Je suis allé hier au marché';
+    const { db, id, attempts } = await saveWith(
+      [
+        err({ original: t, corrected: t, errorTags: ['word order'], explanation: 'order text' }),
+        err({ original: t, corrected: t, errorTags: ['verb conjugation'], explanation: 'verb text' }),
+      ],
+      [t],
+    );
+    expect(attempts[0].errorTags).toEqual(['verb conjugation', 'word order']);
+    expect(attempts[0].explanation).toBe('verb text\norder text');
+    const d = await getConversationDebrief(db, id);
+    expect(d.groups.map((g) => [g.tag, g.entries[0].explanation])).toEqual([
+      ['verb conjugation', 'verb text'],
+      ['word order', 'order text'],
+    ]);
+  });
+
+  it('shows the joined explanation once under each tag when the counts do not match', async () => {
+    const t = 'Je suis allé hier au marché';
+    const { db, id } = await saveWith(
+      [err({ original: t, corrected: t, errorTags: ['verb conjugation', 'word order'], explanation: 'one reason' })],
+      [t],
+    );
+    const d = await getConversationDebrief(db, id);
+    expect(d.groups.map((g) => g.entries[0].explanation)).toEqual(['one reason', 'one reason']);
+  });
+
+  it('the tags from a conversation reach the next lesson generation request', async () => {
+    const db = await makeDb();
+    const llm = createFakeLlm();
+    const node = await unlockedCase(db);
+    await finishConversation(db, llm, { node, history: await play(llm, node, LINES), startedAt: T0 - 60_000, now: T0 });
+    const lessonLlm = createFakeLlm();
+    await startLessonSession(db, lessonLlm, { now: T0 + 1000 });
+    expect(lessonLlm.generateRequests.length).toBeGreaterThan(0);
+    const tags = lessonLlm.generateRequests[0].topErrorTags;
+    expect(tags).toEqual(expect.arrayContaining(['spelling and accents', 'verb conjugation', 'word order']));
   });
 });

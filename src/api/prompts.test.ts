@@ -61,6 +61,15 @@ describe('prompt builders', () => {
     expect(end.system).toContain('do not ask a question');
   });
 
+  it('converse is set in present-day France, not the 1940s', () => {
+    const { system } = buildConversePrompt({ node, history: [], learnerTurnsLeft: 5 });
+    expect(system).not.toContain('1940');
+    expect(system).toContain('present-day France');
+    expect(system).toContain('euros');
+    expect(system).toContain('cards and phones exist');
+    expect(system).toContain('travel');
+  });
+
   it('debrief asks for numbered learner turns, the fixed tags, and no invented errors', () => {
     const { system, user } = buildDebriefPrompt({
       node,

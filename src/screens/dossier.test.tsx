@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { db, TABLE_NAMES } from '../db/db';
 import { ensureSeeded } from '../db/seed';
+import { SUMMARY_MOMENT_WINDOW_MS } from '../domain/constants';
 import { itemCatalog, skillMapSeed } from '../seed';
 import { loadSnapshot } from '../services/snapshot';
 import { makeReward } from '../test/factories';
@@ -201,7 +202,68 @@ describe('Summary moments', () => {
     expect(screen.getByTestId('stamp')).toHaveTextContent('Affaire classée');
     await user.click(screen.getByRole('button', { name: /tap to continue/i }));
     await screen.findByText('A parcel has arrived');
-    await user.click(screen.getByRole('button', { name: 'Open it in your dossier' }));
+    // Continue stays on the summary, which then offers the parcel.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Case report' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open parcel in your dossier' }));
     await screen.findByText('Dossier page');
+  });
+
+  async function addSession(id: string, kind: 'lesson' | 'conversation', finishedAgoMs: number) {
+    const now = Date.now();
+    await db.sessions.add({
+      id,
+      kind,
+      startedAt: now - finishedAgoMs - 1000,
+      finishedAt: now - finishedAgoMs,
+      cardIds: [],
+      nodeId: null,
+      focusTag: null,
+      score: 0,
+      xpEarned: 0,
+      francsEarned: 0,
+    });
+    await addRewards({ sessionId: id, currency: 'parcel', reason: 'case_closed', amount: 1, refId: null });
+  }
+
+  function renderSummary(id: string) {
+    return render(
+      <MemoryRouter initialEntries={[`/summary/${id}`]}>
+        <Routes>
+          <Route path="/summary/:sessionId" element={<SummaryScreen />} />
+          <Route path="/dossier" element={<p>Dossier page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('a conversation summary shows its debrief after the parcel moment and links to the parcel', async () => {
+    await addSession('conv-1', 'conversation', 1000);
+    const user = userEvent.setup();
+    renderSummary('conv-1');
+    await screen.findByText('A parcel has arrived');
+    expect(screen.queryByRole('heading', { name: 'Debrief' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Debrief' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open parcel in your dossier' })).toBeInTheDocument();
+  });
+
+  it('shows no moments when the session finished more than two minutes ago, but still links the parcel', async () => {
+    await addSession('old-1', 'lesson', SUMMARY_MOMENT_WINDOW_MS + 5000);
+    renderSummary('old-1');
+    expect(await screen.findByRole('heading', { name: 'Case report' })).toBeInTheDocument();
+    expect(screen.queryByText('A parcel has arrived')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open parcel in your dossier' })).toBeInTheDocument();
+  });
+
+  it('shows no parcel link when the session granted no parcel', async () => {
+    const now = Date.now();
+    await db.sessions.add({
+      id: 'plain-1', kind: 'lesson', startedAt: now - 2000, finishedAt: now - 1000, cardIds: [], nodeId: null,
+      focusTag: null, score: 0, xpEarned: 0, francsEarned: 0,
+    });
+    renderSummary('plain-1');
+    expect(await screen.findByRole('heading', { name: 'Case report' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open parcel in your dossier' })).not.toBeInTheDocument();
   });
 });

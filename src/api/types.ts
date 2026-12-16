@@ -138,6 +138,9 @@ export type LlmErrorKind =
   | 'refused'
   | 'other';
 
+/** Shown when the API turns a request down (a mistyped model id is the usual cause). */
+export const MODEL_REJECTED_MESSAGE = 'The model rejected the request. Check the model names in Settings.';
+
 /** The only error the API layer throws. `message` is plain English, safe to show as is. */
 export class LlmError extends Error {
   kind: LlmErrorKind;
@@ -146,4 +149,12 @@ export class LlmError extends Error {
     this.name = 'LlmError';
     this.kind = kind;
   }
+}
+
+/** Whether an error is one the learner fixes in Settings: no key, a rejected key, or a rejected model name. */
+export function needsSettings(e: unknown): boolean {
+  return (
+    e instanceof LlmError &&
+    (e.kind === 'no_key' || e.kind === 'auth' || (e.kind === 'other' && e.message === MODEL_REJECTED_MESSAGE))
+  );
 }

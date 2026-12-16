@@ -1,4 +1,6 @@
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { describe, expect, it } from 'vitest';
+import { runStructured } from './structured';
 import { ConverseSchema, DebriefSchema, GenerationSchema, GradingSchema, PlacementSchema } from './schemas';
 
 describe('schemas', () => {
@@ -60,5 +62,21 @@ describe('schemas', () => {
     expect(ConverseSchema.safeParse({ reply: 'Bonjour', gloss: 'Hello' }).success).toBe(true);
     expect(ConverseSchema.safeParse({ reply: 'Bonjour' }).success).toBe(false);
     expect(DebriefSchema.safeParse({ summary: 'Fine.', errors: [] }).success).toBe(true);
+  });
+
+  it('treats a blank reply or summary as bad output, and the retry applies', async () => {
+    expect(ConverseSchema.safeParse({ reply: '  ', gloss: 'Hello' }).success).toBe(false);
+    expect(DebriefSchema.safeParse({ summary: ' ', errors: [] }).success).toBe(false);
+    const replies = [{ reply: '', gloss: 'x' }, { reply: 'Bonjour', gloss: 'Hello' }];
+    let n = 0;
+    await expect(runStructured(async () => replies[n++], ConverseSchema)).resolves.toEqual({ reply: 'Bonjour', gloss: 'Hello' });
+    expect(n).toBe(2);
+  });
+
+  it('the blank check adds no constraint to the structured-output schema', () => {
+    for (const schema of [ConverseSchema, DebriefSchema]) {
+      const json = JSON.stringify(zodOutputFormat(schema).schema);
+      expect(json).not.toContain('minLength');
+    }
   });
 });

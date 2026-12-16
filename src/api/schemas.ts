@@ -1,8 +1,11 @@
 // Zod schemas for every structured model reply. Kept inside what Anthropic structured
-// outputs support: all fields required, enums, arrays, strings, no min/max/regex.
+// outputs support: all fields required, enums, arrays, strings, no min/max/regex. A text field the
+// model must not leave blank uses `nonBlank` (a refine, which adds nothing to the JSON schema).
 
 import { z } from 'zod';
 import { ERROR_TAGS } from '../domain/types';
+
+const nonBlank = z.string().refine((s) => s.trim().length > 0, 'must not be blank');
 
 export const ErrorTagSchema = z.enum(ERROR_TAGS);
 export const ShapeSchema = z.enum(['translate', 'situation', 'dictation', 'reading']);
@@ -44,13 +47,13 @@ export const PlacementSchema = z.object({
 export type PlacementReply = z.infer<typeof PlacementSchema>;
 
 export const ConverseSchema = z.object({
-  reply: z.string(),
+  reply: nonBlank,
   gloss: z.string(),
 });
 export type ConverseSchemaReply = z.infer<typeof ConverseSchema>;
 
 export const DebriefSchema = z.object({
-  summary: z.string(),
+  summary: nonBlank,
   errors: z.array(
     z.object({
       /** 1-based index of the learner turn. */

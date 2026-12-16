@@ -4,7 +4,7 @@
 
 .accent-row {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   width: 100%;
 }
 
@@ -538,6 +538,11 @@
 
 .deb-entry__line {
   overflow-wrap: anywhere;
+}
+
+.deb-entry__tag {
+  margin-top: var(--space-1);
+  font-size: 0.7rem;
 }
 
 .deb-entry__yours {

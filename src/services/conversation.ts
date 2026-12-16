@@ -1,7 +1,7 @@
-import type { ChatTurn, ConverseReply, DebriefError, LlmClient, NodeBrief } from '../api/types';
+import type { ChatTurn, ConverseReply, Debrief, DebriefError, LlmClient, NodeBrief } from '../api/types';
 import type { PolarDb } from '../db/db';
 import { getSettings } from '../db/seed';
-import { CONVERSATION_TURNS, REWARDS } from '../domain/constants';
+import { CONVERSATION_TURNS, DEBRIEF_WHOLE_TURN_RATIO, REWARDS } from '../domain/constants';
 import { answerReward } from '../domain/progression';
 import { ERROR_TAGS } from '../domain/types';
 import type { Attempt, CatalogItem, ErrorTag, Session, SkillNode, Verdict } from '../domain/types';
@@ -56,31 +56,71 @@ function verdictOf(errors: DebriefError[]): Verdict {
   return errors.length > 0 ? 'minor' : 'correct';
 }
 
-/** Which learner turn (1-based) an error belongs to; a turn number the model got wrong is matched by text. */
+/**
+ * Which learner turn (1-based) an error belongs to. An `original` that matches exactly one learner
+ * turn wins over the model's `turn`; otherwise an in-range `turn` is trusted; otherwise the error is dropped.
+ */
 function turnOf(e: DebriefError, learner: ChatTurn[]): number | null {
+  const original = e.original.trim();
+  const matches = learner.flatMap((t, i) => (original && t.text.trim() === original ? [i + 1] : []));
+  if (matches.length === 1) return matches[0];
   if (Number.isInteger(e.turn) && e.turn >= 1 && e.turn <= learner.length) return e.turn;
-  const byText = learner.findIndex((t) => t.text.trim() === e.original.trim());
-  return byText >= 0 ? byText + 1 : null;
+  return null;
 }
 
 /**
- * Debriefs the conversation, then saves it in one transaction: a finished 'conversation' session,
+ * The corrected turn: the last error correction that rewrites most of the turn (at least
+ * `DEBRIEF_WHOLE_TURN_RATIO` of its length), since a correction of one phrase is not a corrected turn.
+ * With none, the learner's turn unchanged.
+ */
+function correctedTurn(turn: string, errors: DebriefError[]): string {
+  const whole = errors.filter((e) => e.corrected.trim().length >= DEBRIEF_WHOLE_TURN_RATIO * turn.trim().length);
+  return whole.length > 0 ? whole[whole.length - 1].corrected : turn;
+}
+
+/**
+ * A turn's explanations, one per error, in the order of the turn's tags (an error sorts by its first
+ * tag; one with no tag goes last). Blank ones are dropped. Stored joined by a newline.
+ */
+function explanationsOf(errors: DebriefError[]): string[] {
+  const rank = (e: DebriefError) => {
+    const ranks = e.errorTags.map((t) => ERROR_TAGS.indexOf(t)).filter((i) => i >= 0);
+    return ranks.length > 0 ? Math.min(...ranks) : ERROR_TAGS.length;
+  };
+  return errors
+    .map((e, i) => ({ text: e.explanation.trim(), rank: rank(e), i }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map((x) => x.text)
+    .filter(Boolean);
+}
+
+/** Step one: the model's debrief of the learner's turns. Nothing is saved, so a failure can simply be retried. */
+export async function requestDebrief(llm: LlmClient, node: SkillNode, history: ChatTurn[]): Promise<Debrief> {
+  if (learnerTurnCount(history) === 0) throw new Error('There is nothing to debrief yet.');
+  return llm.debrief({ node: briefOf(node), history });
+}
+
+/**
+ * Step two: saves a debriefed conversation in one transaction: a finished 'conversation' session,
  * one attempt per learner turn, and the usual rewards (answer rewards, session-complete francs,
  * perks, cycle progress, rank-ups). Mastery, strength and case closing are lesson-only and untouched.
- * If the debrief call fails nothing is written, so the caller can keep the transcript and retry.
  * Returns the session id.
  */
-export async function finishConversation(
+export async function saveConversation(
   db: PolarDb,
-  llm: LlmClient,
-  input: { node: SkillNode; history: ChatTurn[]; startedAt: number; now: number; catalog?: CatalogItem[] },
+  input: {
+    node: SkillNode;
+    history: ChatTurn[];
+    debrief: Debrief;
+    startedAt: number;
+    now: number;
+    catalog?: CatalogItem[];
+  },
 ): Promise<string> {
-  const { node, history, startedAt, now } = input;
+  const { node, history, debrief, startedAt, now } = input;
   const catalog = input.catalog ?? itemCatalog.items;
   const learner = history.filter((t) => t.role === 'learner');
   if (learner.length === 0) throw new Error('There is nothing to debrief yet.');
-
-  const debrief = await llm.debrief({ node: briefOf(node), history });
   await getSettings(db);
 
   const byTurn = new Map<number, DebriefError[]>();
@@ -103,9 +143,9 @@ export async function finishConversation(
       shape: 'situation',
       answer: t.text,
       verdict: verdictOf(errors),
-      corrected: errors.length > 0 ? errors[0].corrected : t.text,
+      corrected: correctedTurn(t.text, errors),
       errorTags: tags,
-      explanation: errors.map((e) => e.explanation.trim()).filter(Boolean).join(' '),
+      explanation: explanationsOf(errors).join('\n'),
       // Offset by the turn so the order of the turns is stable.
       createdAt: now + i,
     };
@@ -156,6 +196,19 @@ export async function finishConversation(
   return sessionId;
 }
 
+/**
+ * Debriefs the conversation, then saves it (see `requestDebrief` and `saveConversation`).
+ * If the debrief call fails nothing is written, so the caller can keep the transcript and retry.
+ */
+export async function finishConversation(
+  db: PolarDb,
+  llm: LlmClient,
+  input: { node: SkillNode; history: ChatTurn[]; startedAt: number; now: number; catalog?: CatalogItem[] },
+): Promise<string> {
+  const debrief = await requestDebrief(llm, input.node, input.history);
+  return saveConversation(db, { ...input, debrief });
+}
+
 export interface DebriefEntry {
   /** 1-based learner turn. */
   turn: number;
@@ -186,16 +239,20 @@ export async function getConversationDebrief(db: PolarDb, sessionId: string): Pr
   const groups = new Map<ErrorTag | null, DebriefEntry[]>();
   attempts.forEach((a, i) => {
     if (a.verdict !== 'minor' && a.verdict !== 'wrong') return;
-    const entry: DebriefEntry = {
-      turn: i + 1,
-      original: a.answer,
-      corrected: a.corrected,
-      explanation: a.explanation,
-      severity: a.verdict,
-    };
-    for (const tag of a.errorTags.length > 0 ? a.errorTags : [null]) {
+    // One explanation per tag, in the tags' order, when the counts match; otherwise the text once.
+    const parts = a.explanation.split('\n').map((p) => p.trim()).filter(Boolean);
+    const perTag = a.errorTags.length > 0 && parts.length === a.errorTags.length;
+    const tags: Array<ErrorTag | null> = a.errorTags.length > 0 ? a.errorTags : [null];
+    tags.forEach((tag, ti) => {
+      const entry: DebriefEntry = {
+        turn: i + 1,
+        original: a.answer,
+        corrected: a.corrected,
+        explanation: perTag ? parts[ti] : parts.join(' '),
+        severity: a.verdict as 'minor' | 'wrong',
+      };
       groups.set(tag, [...(groups.get(tag) ?? []), entry]);
-    }
+    });
   });
   const order: Array<ErrorTag | null> = [...ERROR_TAGS, null];
   const sorted = order

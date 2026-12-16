@@ -113,6 +113,12 @@ export const SESSION_MIX = {
 /** Dictation: the speech rate of the "Slow" button (1 is normal). */
 export const DICTATION_SLOW_RATE = 0.7;
 
+/** A summary shows its rank-up, case and parcel moments only this soon after the session finished. */
+export const SUMMARY_MOMENT_WINDOW_MS = 2 * 60 * 1000;
+
+/** Phase 4: an error's correction counts as a whole corrected turn when it is at least this share of the turn's length. */
+export const DEBRIEF_WHOLE_TURN_RATIO = 0.6;
+
 /** Phase 4: learner turns in a role-play conversation. */
 export const CONVERSATION_TURNS = 5;
 

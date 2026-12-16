@@ -9,6 +9,8 @@ import { skillMapSeed } from '../seed';
 import type { ErrorTag } from '../domain/types';
 import { makeAttempt } from '../test/factories';
 import { createFakeLlm } from '../test/fakeLlm';
+import { finishConversation } from '../services/conversation';
+import { loadSnapshot } from '../services/snapshot';
 import Stats from './Stats';
 
 beforeEach(async () => {
@@ -117,5 +119,23 @@ describe('Stats', () => {
     await screen.findByRole('list', { name: /errors by type/i }).catch(() => undefined);
     expect(await screen.findByText(/No errors tagged/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /practise|resume/i })).not.toBeInTheDocument();
+  });
+
+  it('counts the error tags of a conversation like any other answer', async () => {
+    const snap = await loadSnapshot(db, Date.now());
+    const node = snap.nodes.find((n) => n.type === 'situation')!;
+    // Enough to unlock it is not needed: the service takes the node directly.
+    const history = ['Un café.', 'Je voudrais du thé~', 'zzz mal'].flatMap((text) => [
+      { role: 'partner' as const, text: 'Oui ?' },
+      { role: 'learner' as const, text },
+    ]);
+    await finishConversation(db, createFakeLlm(), { node, history, startedAt: Date.now() - 1000, now: Date.now() });
+    renderStats();
+    const list = await screen.findByRole('list', { name: 'Errors by type' });
+    const count = (tag: string) => list.querySelector(`[data-tag="${tag}"]`)?.getAttribute('data-count');
+    expect(count('spelling and accents')).toBe('1');
+    expect(count('verb conjugation')).toBe('1');
+    expect(count('word order')).toBe('1');
+    expect(screen.getByTestId('stat-answers')).toHaveTextContent('3');
   });
 });

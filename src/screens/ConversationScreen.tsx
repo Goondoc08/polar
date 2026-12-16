@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getLlmClient } from '../api';
-import { LlmError } from '../api/types';
+import { needsSettings } from '../api/types';
 import type { ChatTurn } from '../api/types';
 import { AccentRow } from '../components/AccentRow';
 import { Sheet } from '../components/Sheet';
+import { stopSpeaking } from '../audio/speak';
 import { SpeakButton } from '../components/SpeakButton';
 import { ErrorState, Loading } from '../components/States';
 import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import { CONVERSATION_TURNS } from '../domain/constants';
 import type { SkillNode } from '../domain/types';
-import { finishConversation, loadCase, openConversation, replyInConversation } from '../services/conversation';
+import { loadCase, openConversation, replyInConversation, requestDebrief, saveConversation } from '../services/conversation';
 import './../styles/session.css';
 
 interface Message extends ChatTurn {
@@ -28,7 +29,7 @@ interface Problem {
 function problemOf(e: unknown, fallback: string): Problem {
   return {
     message: e instanceof Error && e.message ? e.message : fallback,
-    settings: e instanceof LlmError && (e.kind === 'no_key' || e.kind === 'auth'),
+    settings: needsSettings(e),
   };
 }
 
@@ -80,6 +81,8 @@ export function ConversationScreen() {
   const [finishing, setFinishing] = useState(false);
   const [finishProblem, setFinishProblem] = useState<Problem | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const startedAt = useRef(0);
   const nextId = useRef(1);
@@ -87,6 +90,11 @@ export function ConversationScreen() {
   const transcriptRef = useRef<HTMLOListElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const caretRef = useRef<number | null>(null);
+  /** False once the screen is gone: a debrief that comes back after that is dropped, never saved. */
+  const here = useRef(true);
+  /** The hash this screen sits at, and whether a spare history entry is already pushed for the back guard. */
+  const guardHash = useRef('');
+  const guardPushed = useRef(false);
 
   const learnerTurns = messages.filter((m) => m.role === 'learner').length;
   const closed = learnerTurns >= CONVERSATION_TURNS && !waiting && !replyProblem && messages.at(-1)?.role === 'partner';
@@ -115,6 +123,43 @@ export function ConversationScreen() {
       }
     })();
   }, [nodeId, loadTry]);
+
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      stopSpeaking();
+    };
+  }, []);
+
+  // While there is an unsaved interview, closing the tab asks first, and the back button opens the
+  // leave sheet instead of leaving. HashRouter has no navigation blocker, so a spare history entry
+  // with the same address absorbs the back press (the address does not change, so nothing re-renders
+  // away); popstate then puts the entry back and opens the sheet.
+  const guarded = learnerTurns > 0 && !saved;
+  useEffect(() => {
+    if (!guarded) return;
+    const onUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const onPop = () => {
+      if (window.location.hash !== guardHash.current) return;
+      window.history.pushState(window.history.state, '', window.location.href);
+      setLeaving(true);
+    };
+    guardHash.current = window.location.hash;
+    if (!guardPushed.current) {
+      window.history.pushState(window.history.state, '', window.location.href);
+      guardPushed.current = true;
+    }
+    window.addEventListener('beforeunload', onUnload);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, [guarded]);
 
   // The newest message scrolls into view.
   useEffect(() => {
@@ -182,16 +227,20 @@ export function ConversationScreen() {
     setFinishProblem(null);
     try {
       const settings = await getSettings(db);
-      const id = await finishConversation(db, getLlmClient(settings), {
-        node,
-        history: messages.map(({ role, text }) => ({ role, text })),
-        startedAt: startedAt.current,
-        now: Date.now(),
-      });
+      const history = messages.map(({ role, text }) => ({ role, text }));
+      const debrief = await requestDebrief(getLlmClient(settings), node, history);
+      // The learner left while the report was being written: save nothing, pay nothing.
+      if (!here.current) return;
+      setSaving(true);
+      const id = await saveConversation(db, { node, history, debrief, startedAt: startedAt.current, now: Date.now() });
+      if (!here.current) return;
+      setSaved(true);
       navigate(`/summary/${id}`, { replace: true });
     } catch (e) {
+      if (!here.current) return;
       setFinishProblem(problemOf(e, 'Could not write up the report. Try again.'));
       setFinishing(false);
+      setSaving(false);
     }
   }
 
@@ -221,7 +270,7 @@ export function ConversationScreen() {
   return (
     <main className="page page--no-tabs xr-page cv">
       <header className="cv__top">
-        <button type="button" className="icon-btn" aria-label="Leave the interview" onClick={() => setLeaving(true)}>
+        <button type="button" className="icon-btn" aria-label="Leave the interview" disabled={saving} onClick={() => setLeaving(true)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="square" />
           </svg>
@@ -322,7 +371,7 @@ export function ConversationScreen() {
           <button type="button" className="btn btn--primary btn--block" onClick={() => setLeaving(false)}>
             Stay
           </button>
-          <button type="button" className="btn btn--block" onClick={() => navigate('/')}>
+          <button type="button" className="btn btn--block" disabled={saving} onClick={() => navigate('/', { replace: true })}>
             Leave
           </button>
         </Sheet>

@@ -16,7 +16,7 @@ import {
   PlacementSchema,
 } from './schemas';
 import { runStructured } from './structured';
-import { LlmError, type LlmClient } from './types';
+import { LlmError, MODEL_REJECTED_MESSAGE, type LlmClient } from './types';
 
 export interface AnthropicClientConfig {
   apiKey: string;
@@ -45,6 +45,9 @@ export function mapSdkError(err: unknown): LlmError {
   }
   if (err instanceof Anthropic.APIConnectionError) {
     return new LlmError('offline', "Couldn't reach the service. Check your connection.");
+  }
+  if (err instanceof Anthropic.NotFoundError || err instanceof Anthropic.BadRequestError) {
+    return new LlmError('other', MODEL_REJECTED_MESSAGE);
   }
   if (err instanceof Anthropic.APIError) {
     return new LlmError('other', 'Something went wrong talking to the model. Try again.');

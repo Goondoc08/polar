@@ -325,10 +325,17 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
               </option>
             ))}
           </select>
+          {voices.length === 0 ? (
+            <p className="small muted">
+              No French voice found on this device. Play buttons and dictation are hidden until one is installed
+              (Android: Settings, then Text-to-speech output, then install French).
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
           className="btn btn--block"
+          disabled={voices.length === 0}
           onClick={() => void speakFrench('Bonjour, je suis votre détective.', { voice })}
         >
           Test voice
