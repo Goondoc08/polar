@@ -20,7 +20,13 @@ export function isSpeechAvailable(): boolean {
 export function listFrenchVoices(): SpeechSynthesisVoice[] {
   const s = synth();
   if (!s) return [];
-  return s.getVoices().filter((v) => v.lang.toLowerCase().startsWith('fr'));
+  // France first: Android lists "French Canada" (fr_CA) ahead of "French France" (fr_FR),
+  // and the first entry is the default voice. Android writes the tag with an underscore.
+  const isFrance = (v: SpeechSynthesisVoice) => /^fr[-_]fr/i.test(v.lang);
+  return s
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith('fr'))
+    .sort((a, b) => Number(isFrance(b)) - Number(isFrance(a)));
 }
 
 /** True when the device has at least one French voice. Having speech synthesis alone is not enough to answer a dictation. */
