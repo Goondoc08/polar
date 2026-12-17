@@ -25,6 +25,10 @@ export interface AnthropicClientConfig {
 
 const MAX_TOKENS = 16000;
 
+/** The SDK waits ten minutes and retries twice by default, which reads as a hang on a phone. */
+const GRADE_TIMEOUT_MS = 30_000;
+const WRITE_TIMEOUT_MS = 120_000;
+
 /** These model ids reject the `effort` parameter. */
 function supportsEffort(model: string): boolean {
   return !(model.includes('haiku-4-5') || model.includes('sonnet-4-5'));
@@ -62,6 +66,7 @@ export function createAnthropicClient(cfg: AnthropicClientConfig): LlmClient {
     model: string,
     schema: z.ZodType<T>,
     prompt: { system: string; user: string },
+    timeoutMs: number = WRITE_TIMEOUT_MS,
   ): Promise<T> {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new LlmError('offline', "You're offline. Check your connection.");
@@ -77,7 +82,7 @@ export function createAnthropicClient(cfg: AnthropicClientConfig): LlmClient {
             format: zodOutputFormat(schema),
             ...(supportsEffort(model) ? { effort: 'low' as const } : {}),
           },
-        });
+        }, { timeout: timeoutMs, maxRetries: 1 });
         if (response.stop_reason === 'refusal') {
           throw new LlmError('refused', 'The model declined this request. Try again or pick another item.');
         }
@@ -106,7 +111,7 @@ export function createAnthropicClient(cfg: AnthropicClientConfig): LlmClient {
       }));
     },
     async gradeAnswer(req) {
-      return ask(cfg.models.grading, GradingSchema, buildGradePrompt(req));
+      return ask(cfg.models.grading, GradingSchema, buildGradePrompt(req), GRADE_TIMEOUT_MS);
     },
     async generatePlacement(req) {
       const out = await ask(cfg.models.generation, PlacementSchema, buildPlacementPrompt(req));

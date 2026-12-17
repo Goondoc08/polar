@@ -13,12 +13,17 @@ export function PendingGrader() {
     async function run() {
       if (running.current || !alive) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      // A background tab must not grade: the browser can freeze it mid-write and block the tab in use.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       running.current = true;
       try {
         const pending = await db.attempts.where('verdict').equals('pending').count();
         if (pending > 0 && alive) {
           const settings = await getSettings(db);
-          await gradePending(db, getLlmClient(settings), Date.now());
+          const grade = () => gradePending(db, getLlmClient(settings), Date.now());
+          // One tab at a time, where the browser can enforce it.
+          if (navigator.locks) await navigator.locks.request('polar-grade-pending', { ifAvailable: true }, (lock) => (lock ? grade() : undefined));
+          else await grade();
         }
       } catch {
         // Grading is best effort; the answers stay queued.

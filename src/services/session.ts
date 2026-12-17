@@ -336,6 +336,10 @@ async function gradeCard(
   });
 }
 
+export const SAVE_STALL_MS = 8000;
+export const SAVE_STALLED_MESSAGE =
+  "Couldn't save your answer. Polar may be open in another tab: close the other one and try again.";
+
 export async function submitAnswer(
   db: PolarDb,
   llm: LlmClient,
@@ -347,7 +351,13 @@ export async function submitAnswer(
   const card = await db.cards.get(cardId);
   if (!card) throw new Error('Card not found.');
 
-  const attempt = await db.transaction('rw', db.attempts, async () => {
+  // Another Polar tab left in the background can hold the database and stall this write for
+  // good. Say so instead of sitting on "Checking…".
+  let stall: ReturnType<typeof setTimeout> | undefined;
+  const stalled = new Promise<never>((_, reject) => {
+    stall = setTimeout(() => reject(new Error(SAVE_STALLED_MESSAGE)), SAVE_STALL_MS);
+  });
+  const save = db.transaction('rw', db.attempts, async () => {
     const dup = await db.attempts
       .where('sessionId')
       .equals(sessionId)
@@ -371,6 +381,8 @@ export async function submitAnswer(
     await db.attempts.add(row);
     return { row, fresh: true };
   });
+  save.catch(() => {});
+  const attempt = await Promise.race([save, stalled]).finally(() => clearTimeout(stall));
   if (!attempt.fresh) return attempt.row;
 
   try {
