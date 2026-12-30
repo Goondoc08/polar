@@ -4,6 +4,7 @@ import { db } from '../db/db';
 import { getLlmClient, LlmError } from '../api';
 import { startLessonSession } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
+import { useMounted } from '../hooks/useMounted';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from '../components/Bar';
 import { Detective } from '../components/Detective';
@@ -23,6 +24,7 @@ function SettingsIcon() {
 export default function Home() {
   const { snapshot, error } = useSnapshot();
   const navigate = useNavigate();
+  const mounted = useMounted();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; kind: string } | null>(null);
 
@@ -42,7 +44,7 @@ export default function Home() {
     setProblem(null);
     try {
       await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), speechAvailable: await whenVoicesReady() });
-      navigate('/session');
+      if (mounted()) navigate('/session');
     } catch (e) {
       if (e instanceof LlmError) setProblem({ message: e.message, kind: e.kind });
       else setProblem({ message: e instanceof Error ? e.message : 'Could not start a session.', kind: 'other' });

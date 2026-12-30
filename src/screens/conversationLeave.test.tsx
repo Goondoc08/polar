@@ -101,7 +101,7 @@ describe('leaving the interview', () => {
     await user.click(screen.getByRole('button', { name: 'Leave the interview' }));
     await user.click(screen.getByRole('button', { name: 'Leave' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/');
-    expect(screen.getByText('Home screen')).toBeInTheDocument();
+    expect(await screen.findByText('Home screen')).toBeInTheDocument();
 
     release();
     await settle();
@@ -169,6 +169,38 @@ describe('leaving the interview', () => {
     await user.click(screen.getByRole('button', { name: 'Stay' }));
     expect(screen.queryByText('Leave the interview? Nothing from it will be saved.')).not.toBeInTheDocument();
     expect(screen.getByText('Un café, merci.')).toBeInTheDocument();
+  });
+
+  it('the Settings link in an error asks before dropping the interview', async () => {
+    const user = userEvent.setup();
+    const node = await openCase();
+    renderAt(`/conversation/${node.id}`);
+    await screen.findByText('Bonjour, que désirez-vous ?');
+    llm.failWith('auth');
+    await say(user, 'Un café, merci.');
+    await user.click(await screen.findByRole('link', { name: 'Open Settings' }));
+    expect(screen.getByText('Leave the interview? Nothing from it will be saved.')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(`/conversation/${node.id}`);
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/settings$/));
+  });
+
+  it('drops its spare history entry on the way out, so Back cannot reopen the interview', async () => {
+    const user = userEvent.setup();
+    const node = await openCase();
+    renderAt(`/conversation/${node.id}`);
+    await screen.findByText('Bonjour, que désirez-vous ?');
+    await say(user, 'Un café, merci.');
+    await screen.findByText('Réponse 1 ?');
+    const back = vi.spyOn(window.history, 'back');
+    const push = vi.spyOn(window.history, 'pushState');
+    await user.click(screen.getByRole('button', { name: 'Leave the interview' }));
+    await user.click(screen.getByRole('button', { name: 'Leave' }));
+    await screen.findByText('Home screen');
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    back.mockRestore();
+    push.mockRestore();
   });
 
   it('stops any speech when the screen goes away', async () => {

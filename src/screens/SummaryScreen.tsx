@@ -11,6 +11,7 @@ import type { Attempt, Card } from '../domain/types';
 import { getConversationDebrief, type ConversationDebrief } from '../services/conversation';
 import { DEMO_GRADE_MESSAGE, getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
+import { useMounted } from '../hooks/useMounted';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stamp } from '../components/Stamp';
 import './../styles/session.css';
@@ -32,6 +33,7 @@ type Loaded = { ok: true; summary: SessionSummary; debrief: ConversationDebrief 
 export function SummaryScreen() {
   const { sessionId = '' } = useParams();
   const navigate = useNavigate();
+  const mounted = useMounted();
   const [retry, setRetry] = useState(0);
   const [momentIdx, setMomentIdx] = useState(0);
   /** When the screen opened: moments are judged against this, so they do not vanish mid-way. */
@@ -144,7 +146,7 @@ export function SummaryScreen() {
     try {
       const settings = await getSettings(db);
       await startLessonSession(db, getLlmClient(settings), { now: Date.now(), speechAvailable: await whenVoicesReady() });
-      navigate('/session', { replace: true });
+      if (mounted()) navigate('/session', { replace: true });
     } catch (e) {
       setStartError(e instanceof Error && e.message ? e.message : 'Could not start a session.');
       setStarting(false);

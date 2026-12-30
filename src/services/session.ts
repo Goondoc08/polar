@@ -196,17 +196,29 @@ async function findUnfinishedLesson(db: PolarDb): Promise<Session | null> {
   return open.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
 }
 
-export async function startLessonSession(
-  db: PolarDb,
-  llm: LlmClient,
-  opts: {
-    now: number;
-    preferredNodeId?: string | null;
-    focusTag?: ErrorTag | null;
-    /** False on a device with no speech synthesis: no new dictation is planned. Default true. */
-    speechAvailable?: boolean;
-  },
-): Promise<Session> {
+interface LessonOptions {
+  now: number;
+  preferredNodeId?: string | null;
+  focusTag?: ErrorTag | null;
+  /** False on a device with no speech synthesis: no new dictation is planned. Default true. */
+  speechAvailable?: boolean;
+}
+
+const starting = new WeakMap<PolarDb, Promise<Session>>();
+
+/**
+ * Opens a lesson, or returns the one already open. Writing one takes a while, so a second request
+ * made meanwhile (Start tapped again after a look at the map) joins the first instead of paying twice.
+ */
+export function startLessonSession(db: PolarDb, llm: LlmClient, opts: LessonOptions): Promise<Session> {
+  const underway = starting.get(db);
+  if (underway) return underway;
+  const started = createLessonSession(db, llm, opts).finally(() => starting.delete(db));
+  starting.set(db, started);
+  return started;
+}
+
+async function createLessonSession(db: PolarDb, llm: LlmClient, opts: LessonOptions): Promise<Session> {
   const existing = await findUnfinishedLesson(db);
   if (existing) return existing;
 

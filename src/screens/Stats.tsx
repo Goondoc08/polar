@@ -9,6 +9,7 @@ import { accuracyTrend, overallAccuracy, topTag, trendSummary } from '../domain/
 import type { TrendDay } from '../domain/stats';
 import { startLessonSession } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
+import { useMounted } from '../hooks/useMounted';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Empty, ErrorState, Loading } from '../components/States';
 import './../styles/stats.css';
@@ -81,6 +82,7 @@ export function TrendChart({ trend }: { trend: TrendDay[] }) {
 export default function Stats() {
   const { snapshot, error } = useSnapshot();
   const navigate = useNavigate();
+  const mounted = useMounted();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ message: string; kind: string } | null>(null);
 
@@ -139,7 +141,7 @@ export default function Stats() {
     setProblem(null);
     try {
       await startLessonSession(db, getLlmClient(snapshot.settings), { now: Date.now(), focusTag: top, speechAvailable: await whenVoicesReady() });
-      navigate('/session');
+      if (mounted()) navigate('/session');
     } catch (e) {
       if (e instanceof LlmError) setProblem({ message: e.message, kind: e.kind });
       else setProblem({ message: e instanceof Error ? e.message : 'Could not start a session.', kind: 'other' });

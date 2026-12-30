@@ -89,6 +89,20 @@ export function SessionScreen() {
 
   const { session, cards, attempts, voice } = frozen;
 
+  /** Reopened with nothing left to answer: the runner shows no card and so no Finish button. */
+  const allAnswered = cards.every((c) => attempts.some((a) => a.cardId === c.id));
+
+  async function finish() {
+    setFinishError(null);
+    try {
+      await finishSession(db, session.id, Date.now());
+      navigate(`/summary/${session.id}`, { replace: true });
+    } catch (e) {
+      setFinishError(e instanceof Error ? e.message : 'Could not finish the session.');
+      throw e;
+    }
+  }
+
   return (
     <main className="page page--no-tabs xr-page">
       <ExerciseRunner
@@ -112,21 +126,17 @@ export function SessionScreen() {
             now: Date.now(),
           });
         }}
-        onDone={() => {
-          void (async () => {
-            try {
-              await finishSession(db, session.id, Date.now());
-              navigate(`/summary/${session.id}`, { replace: true });
-            } catch (e) {
-              setFinishError(e instanceof Error ? e.message : 'Could not finish the session.');
-            }
-          })();
-        }}
+        onDone={finish}
       />
       {finishError && (
-        <p role="alert" className="small">
-          {finishError}
-        </p>
+        <div role="alert" className="stack">
+          <p className="small">{finishError}</p>
+          {allAnswered && (
+            <button type="button" className="btn btn--block" onClick={() => void finish().catch(() => {})}>
+              Try again
+            </button>
+          )}
+        </div>
       )}
       {leaving && (
         <LeaveSheet

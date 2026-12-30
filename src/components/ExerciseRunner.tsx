@@ -16,7 +16,8 @@ export interface ExerciseRunnerProps {
   attempts: Attempt[];
   voice: string;
   onSubmit: (card: Card, answer: string) => Promise<Attempt>;
-  onDone: () => void;
+  /** If this fails, Finish can be tapped again. */
+  onDone: () => void | Promise<void>;
   /** Checked after each answer; true ends the run early. May be async. */
   shouldStopEarly?: (attemptsSoFar: Attempt[]) => boolean | Promise<boolean>;
   /** Rendered at the top, left of the progress bar (the close button). */
@@ -181,7 +182,12 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const finish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    onDone();
+    Promise.resolve()
+      .then(onDone)
+      .catch(() => {
+        finishedRef.current = false;
+        setAdvancing(false);
+      });
   }, [onDone]);
 
   // Everything was already answered (resumed after the last answer): hand straight back.

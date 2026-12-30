@@ -33,11 +33,20 @@ function problemOf(e: unknown, fallback: string): Problem {
   };
 }
 
-function SettingsLink() {
+function SettingsLink({ onOpen }: { onOpen: () => void }) {
   return (
     <>
       {' '}
-      <a href="#/settings">Open Settings</a>
+      <a
+        href="#/settings"
+        onClick={(e) => {
+          // Leaving drops the interview, so this asks first like every other way out.
+          e.preventDefault();
+          onOpen();
+        }}
+      >
+        Open Settings
+      </a>
     </>
   );
 }
@@ -80,7 +89,8 @@ export function ConversationScreen() {
   const [replyProblem, setReplyProblem] = useState<Problem | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [finishProblem, setFinishProblem] = useState<Problem | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** Where Leave goes while the leave sheet is up. */
+  const [leaving, setLeaving] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -95,6 +105,7 @@ export function ConversationScreen() {
   /** The hash this screen sits at, and whether a spare history entry is already pushed for the back guard. */
   const guardHash = useRef('');
   const guardPushed = useRef(false);
+  const goingOut = useRef(false);
 
   const learnerTurns = messages.filter((m) => m.role === 'learner').length;
   const closed = learnerTurns >= CONVERSATION_TURNS && !waiting && !replyProblem && messages.at(-1)?.role === 'partner';
@@ -144,9 +155,9 @@ export function ConversationScreen() {
       e.returnValue = '';
     };
     const onPop = () => {
-      if (window.location.hash !== guardHash.current) return;
+      if (goingOut.current || window.location.hash !== guardHash.current) return;
       window.history.pushState(window.history.state, '', window.location.href);
-      setLeaving(true);
+      setLeaving('/');
     };
     guardHash.current = window.location.hash;
     if (!guardPushed.current) {
@@ -203,6 +214,30 @@ export function ConversationScreen() {
     [node],
   );
 
+  /**
+   * Leaves for good. The guard's spare history entry goes first: left behind, the phone's Back
+   * button would land on this interview again and start a new, paid one.
+   */
+  async function goOut(to: string) {
+    if (goingOut.current) return;
+    goingOut.current = true;
+    if (guardPushed.current && window.location.hash === guardHash.current) {
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 500);
+        window.addEventListener(
+          'popstate',
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          { once: true },
+        );
+        window.history.back();
+      });
+    }
+    navigate(to, { replace: true });
+  }
+
   function insertAccent(ch: string) {
     const el = textRef.current;
     if (!el) return;
@@ -235,7 +270,7 @@ export function ConversationScreen() {
       const id = await saveConversation(db, { node, history, debrief, startedAt: startedAt.current, now: Date.now() });
       if (!here.current) return;
       setSaved(true);
-      navigate(`/summary/${id}`, { replace: true });
+      await goOut(`/summary/${id}`);
     } catch (e) {
       if (!here.current) return;
       setFinishProblem(problemOf(e, 'Could not write up the report. Try again.'));
@@ -270,7 +305,7 @@ export function ConversationScreen() {
   return (
     <main className="page page--no-tabs xr-page cv">
       <header className="cv__top">
-        <button type="button" className="icon-btn" aria-label="Leave the interview" disabled={saving} onClick={() => setLeaving(true)}>
+        <button type="button" className="icon-btn" aria-label="Leave the interview" disabled={saving} onClick={() => setLeaving('/')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="square" />
           </svg>
@@ -306,7 +341,7 @@ export function ConversationScreen() {
           <li className="cv__problem" role="alert">
             <p className="small">
               {replyProblem.message}
-              {replyProblem.settings ? <SettingsLink /> : null}
+              {replyProblem.settings ? <SettingsLink onOpen={() => setLeaving('/settings')} /> : null}
             </p>
             <button type="button" className="btn" onClick={() => void requestReply(messages)}>
               Retry
@@ -317,7 +352,7 @@ export function ConversationScreen() {
           <li className="cv__problem" role="alert">
             <p className="small">
               {finishProblem.message}
-              {finishProblem.settings ? <SettingsLink /> : null}
+              {finishProblem.settings ? <SettingsLink onOpen={() => setLeaving('/settings')} /> : null}
             </p>
           </li>
         ) : null}
@@ -366,12 +401,16 @@ export function ConversationScreen() {
       </div>
 
       {leaving && (
-        <Sheet label="Leave the interview?" onClose={() => setLeaving(false)}>
+        <Sheet label="Leave the interview?" onClose={() => setLeaving(null)}>
           <p>Leave the interview? Nothing from it will be saved.</p>
-          <button type="button" className="btn btn--primary btn--block" onClick={() => setLeaving(false)}>
+          <button type="button" className="btn btn--primary btn--block" onClick={() => setLeaving(null)}>
             Stay
           </button>
-          <button type="button" className="btn btn--block" disabled={saving} onClick={() => navigate('/', { replace: true })}>
+          <button type="button" className="btn btn--block" disabled={saving} onClick={() => {
+              // From here on a debrief still being written is dropped.
+              here.current = false;
+              void goOut(leaving);
+            }}>
             Leave
           </button>
         </Sheet>
