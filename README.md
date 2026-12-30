@@ -91,11 +91,12 @@ Seed content is plain JSON you can edit: `src/seed/skill-map.json` and `src/seed
 
 All four phases in the spec are built and tagged (`phase-1` to `phase-4`). What has **not** been done:
 
-- **No run against the real Anthropic API.** Everything was built and tested with fixtures and a fake client. The first real session is the first real test of the prompts, the structured-output schemas and the default model names. If a call fails, the app shows a plain error; a wrong model name asks you to check Settings.
-- **Not run on a real phone.** Screens were checked in a desktop browser at 360 px wide. On-screen keyboard behaviour, Android's late-loading voices, and text-to-speech quality are untested.
-- **Install and offline launch not verified.** The manifest and service worker are generated and look correct, but the test browser would not register a service worker, so "installs and opens offline" has not been seen working.
+- **Automated tests never call the real Anthropic API.** They use fixtures, a fake client, and a stand-in for the network. The app itself has been used on a phone with a real key.
+- **The fixes of the 2026-12-30 review have not been tried on a real phone**: the layout above the on-screen keyboard, late French voices, and the backup connection. They were checked in desktop Chromium at 360 by 330 and 360 by 640.
+- **Backup and restore have not been tried against the real server.** See Automatic backup above.
+- **Install on Android is untested here.** Opening offline was checked in desktop Chromium with the service worker, and works.
 - **Gear art is functional, not finished.** The 40 item drawings are simple generated shapes. Coats read well; hats, weapons and tools are basic.
-- **Skill map teaching notes** were written by a model and reviewed once by another. Expect the odd rule that wants rewording.
+- **Skill map teaching notes** were written by a model and have been reviewed twice by others; `docs/review-2026-12-30.md` lists the last corrections and the advice on models and prompts that has not been acted on.
 
 ## Known issues
 
@@ -103,11 +104,10 @@ All four phases in the spec are built and tagged (`phase-1` to `phase-4`). What 
 - An interview (conversation) cannot be resumed: leaving before the debrief is saved discards it. The partner's lines are never stored, only your turns and their corrections.
 - An interview pays normal rewards even if every reply is one word.
 - Demo mode's grader is a text comparison. It marks reasonable alternative answers wrong, and its reading and conversation feedback is canned.
-- Dictation is graded by comparing text on the device. It forgives punctuation, capitals and hyphens, treats accent slips and one or two wrong letters as "almost", and cannot tell a mishearing from a typo.
+- Dictation is graded by comparing text on the device. It forgives punctuation, capitals and hyphens, accepts digits and either of two correct spellings, and treats accent slips and one or two wrong letters in longer words as "almost". It cannot tell a mishearing from a typo.
 - Changing cycle length or anchor date in Settings renumbers past cycles; the streak is recomputed and already-paid cycle rewards stay paid.
 - Streak ward only protects while equipped, because equip history is not stored.
 - The app ships as one JavaScript bundle of about 1.2 MB (about 310 KB gzipped). Fine once cached; the first load on a slow connection is slow.
-- If a session is abandoned, answers already graded in it stay in the history and Stats.
-- Placement's "needs a connection" retry does not show a fresh error if the retry fails too.
-- Any "bad request" answer from the API (a mistyped model name, but also things like an exhausted credit balance) shows the same message asking you to check the model names in Settings.
-- The Android back button during an interview is caught by a history guard that has only been tested in a simulated browser.
+- If a session is abandoned, the answers given in it stay, and any still waiting are graded later.
+- An answer the model refuses every time stays queued. It is asked again when the app opens.
+- The Android back button during an interview is caught by a history guard that has only been tested in desktop Chromium.

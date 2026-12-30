@@ -97,3 +97,15 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **The quiet spell is two minutes, not 30 seconds, and unchanged data is not re-sent.** The server keeps the newest 30 files; one file per answer would push a good one out within a week.
 - **Restore goes through the same checks as an import** and runs in one transaction, so a damaged backup changes nothing.
 - **Polar asks the browser to keep its storage** (`navigator.storage.persist`) at launch, and Settings says so when the browser has not agreed.
+
+## Review of 2026-12-30: fixes
+
+- **A review is dated when it was answered**, rewards when it was graded. The schedule is about memory; the reward is about now.
+- **A card with an answer waiting to be graded is not due.** It has been practised, only its schedule is late.
+- **Discarding a session keeps answers waiting to be graded.** The button said answers are kept, and they were not.
+- **Queued answers are retried while the app is open** after 30 s, 2 min, then every 5 min, and only when the service was unreachable or busy.
+- **A slow or failing service queues the answer (`busy`)**; the learner is asked to act only when they can fix it.
+- **Dictation: a changed or missing short word is wrong.** "Six" for "dix" is another number, not a typing slip.
+- **The key field never clears a saved key.** Removing it has its own button.
+- **An import repairs a broken setting or card schedule** instead of refusing the file: refusing a backup over one row would cost everything else.
+- **Default models and prompts were left alone** at Nicholas's request; the advice is in `docs/review-2026-12-30.md`.
