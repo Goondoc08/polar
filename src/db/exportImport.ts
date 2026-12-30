@@ -2,11 +2,17 @@ import { defaultSettings } from '../domain/constants';
 import { GEAR_SLOTS } from '../domain/types';
 import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
 import { SCHEMA_VERSION, TABLE_NAMES, type PolarDb } from './db';
+import { redact, type RedactOptions } from './redact';
+
+/** Settings as they leave the device: never with the API key. */
+export type ExportedSettings = Omit<Settings, 'apiKey'>;
 
 export interface ExportFile {
   app: 'polar';
   schemaVersion: number;
   exportedAt: string;
+  /** Set on a file made with "Export for review". It holds the same tables and can be imported. */
+  purpose?: 'review';
   tables: {
     nodes: SkillNode[];
     cards: Card[];
@@ -14,7 +20,7 @@ export interface ExportFile {
     sessions: Session[];
     rewards: Reward[];
     inventory: InventoryRow[];
-    settings: Settings[];
+    settings: ExportedSettings[];
   };
 }
 
@@ -25,8 +31,12 @@ function localDateString(ms: number): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-export async function exportAll(db: PolarDb, now: number): Promise<ExportFile> {
-  return db.transaction(
+/**
+ * Every table, without the API key. The key is dropped with its field, and also cut out of any text
+ * it was pasted into by mistake. `strict` removes everything that looks like a key.
+ */
+export async function exportAll(db: PolarDb, now: number, options: RedactOptions = {}): Promise<ExportFile> {
+  const file = await db.transaction(
     'r',
     [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.inventory, db.settings],
     async () => ({
@@ -44,6 +54,13 @@ export async function exportAll(db: PolarDb, now: number): Promise<ExportFile> {
       },
     }),
   );
+  const known = [...file.tables.settings.map((s) => s.apiKey ?? ''), ...(options.known ?? [])];
+  return redact<ExportFile>(file, { ...options, known });
+}
+
+/** "Export for review": everything but the key, and nothing that even looks like one. */
+export async function exportForReview(db: PolarDb, now: number, known: string[] = []): Promise<ExportFile> {
+  return { ...(await exportAll(db, now, { strict: true, known })), purpose: 'review' };
 }
 
 type Row = Record<string, unknown>;
@@ -104,11 +121,12 @@ export function parseExport(data: unknown): ExportFile {
   }
   const defaults = defaultSettings(localDateString(Date.now()));
   const given = settingsRows[0] as Partial<Settings>;
-  const settings: Settings = {
+  // A key in the file (older exports hold one) is never used: see importAll.
+  const { apiKey: _ignored, ...settings } = {
     ...defaults,
     ...given,
     models: { ...defaults.models, ...(isObj(given.models) ? given.models : {}) },
-    id: 'settings',
+    id: 'settings' as const,
   };
   return {
     app: 'polar',
@@ -118,6 +136,7 @@ export function parseExport(data: unknown): ExportFile {
   };
 }
 
+/** Replaces every table with the file's. This device's API key stays: files do not carry one. */
 export async function importAll(db: PolarDb, data: unknown): Promise<void> {
   const file = parseExport(data);
   const t = file.tables;
@@ -125,6 +144,7 @@ export async function importAll(db: PolarDb, data: unknown): Promise<void> {
     'rw',
     [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.inventory, db.settings],
     async () => {
+      const apiKey = (await db.settings.get('settings'))?.apiKey ?? '';
       await Promise.all([
         db.nodes.clear(),
         db.cards.clear(),
@@ -140,27 +160,34 @@ export async function importAll(db: PolarDb, data: unknown): Promise<void> {
       await db.sessions.bulkAdd(t.sessions);
       await db.rewards.bulkAdd(t.rewards);
       await db.inventory.bulkAdd(t.inventory);
-      await db.settings.bulkAdd(t.settings);
+      await db.settings.bulkAdd(t.settings.map((s) => ({ ...s, apiKey })));
     },
   );
 }
 
-export function exportFileName(now: number): string {
-  return `polar-export-${localDateString(now)}.json`;
+export function exportFileName(now: number, purpose: 'export' | 'review' = 'export'): string {
+  return `polar-${purpose}-${localDateString(now)}.json`;
 }
 
-export async function downloadExport(db: PolarDb): Promise<void> {
+/** Hands the file to the browser as a download and returns its name. */
+export async function downloadExport(
+  db: PolarDb,
+  purpose: 'export' | 'review' = 'export',
+  known: string[] = [],
+): Promise<string> {
   const now = Date.now();
-  const file = await exportAll(db, now);
+  const file = purpose === 'review' ? await exportForReview(db, now, known) : await exportAll(db, now, { known });
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = exportFileName(now);
+  a.download = exportFileName(now, purpose);
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // A phone can take a while to start the download; a link dropped too early saves nothing.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return a.download;
 }
 
 export async function readImportFile(file: File): Promise<unknown> {

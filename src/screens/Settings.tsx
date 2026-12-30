@@ -118,11 +118,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
     }
   }
 
-  async function doExport() {
+  async function doExport(purpose: 'export' | 'review') {
     setNotice(null);
     try {
-      await downloadExport(db);
-      setNotice({ ok: true, text: 'Export saved to your downloads.' });
+      const fileName = await downloadExport(db, purpose);
+      setNotice({ ok: true, text: `Check your downloads for ${fileName}. Your API key is not in it.` });
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'The export failed.' });
     }
@@ -346,9 +346,16 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
         <h2>Your data</h2>
         <div className="rule" />
         <p className="small muted">Everything lives on this device. Export a copy now and then.</p>
-        <button type="button" className="btn btn--block" onClick={doExport}>
+        <button type="button" className="btn btn--block" onClick={() => void doExport('export')}>
           Export data
         </button>
+        <button type="button" className="btn btn--block" onClick={() => void doExport('review')}>
+          Export for review
+        </button>
+        <p className="small muted">
+          Both save everything except your API key. Export for review also removes any text that looks like a key,
+          so you can share the file.
+        </p>
         <div className="field">
           <label className="btn btn--block settings__file" htmlFor="set-import">
             Import data
@@ -366,7 +373,8 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
         {confirm?.kind === 'import' ? (
           <div className="card stack" role="alertdialog" aria-label="Confirm import">
             <p>
-              Import replaces ALL data on this device with the contents of {confirm.fileName}. This cannot be undone.
+              Import replaces ALL data on this device with the contents of {confirm.fileName}. Your API key stays as it is.
+              This cannot be undone.
             </p>
             <div className="row">
               <button type="button" className="btn btn--primary" onClick={() => void doImport(confirm.data)}>

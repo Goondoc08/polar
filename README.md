@@ -70,7 +70,7 @@ Nothing has been deployed anywhere by this build. If you host it publicly, the a
 - **Detective**: 20 ranks, six derived traits, 40 items of gear in five slots drawn as stacked SVG layers, a six-item shop that restocks each cycle, parcels, closed cases, and a cycle streak.
 - **Listening and reading**: dictation (graded on the device) and short passages with a comprehension question. Every session carries all three kinds when a French voice is available.
 - **Conversation**: a five-turn role-play for any unlocked case, followed by a debrief that lists errors by tag. Those errors feed Stats and the next lessons.
-- **Data**: export of all seven tables to one JSON file with a schema version; import replaces everything after a confirmation.
+- **Data**: export of all seven tables to one JSON file with a schema version, never with the API key; **Export for review** also strips anything that looks like a key, so the file can be shared. Import replaces everything after a confirmation and leaves this device's API key alone.
 
 Seed content is plain JSON you can edit: `src/seed/skill-map.json` and `src/seed/items.json`. Gear art is one SVG per item in `src/assets/gear/`, and the figure is `src/assets/silhouette/body.svg`; redrawing a file needs no code change. Reward numbers and tuning values are all in `src/domain/constants.ts`. The model prompts are in `src/api/prompts/`.
 
@@ -86,7 +86,7 @@ All four phases in the spec are built and tagged (`phase-1` to `phase-4`). What 
 
 ## Known issues
 
-- **The export file contains your API key** (it is part of the settings table). Treat an export as private.
+- Exports made before the key was taken out still contain it. Delete them, or treat them as private.
 - An interview (conversation) cannot be resumed: leaving before the debrief is saved discards it. The partner's lines are never stored, only your turns and their corrections.
 - An interview pays normal rewards even if every reply is one word.
 - Demo mode's grader is a text comparison. It marks reasonable alternative answers wrong, and its reading and conversation feedback is canned.

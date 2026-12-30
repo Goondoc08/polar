@@ -29,7 +29,7 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **Unanswered generated exercises are reused before generating more.** Saves API calls after an abandoned session.
 - **Session mix.** Every normal session holds production, dictation and reading: the reviews are taken oldest first, then the new cards supply the kinds still missing (production, then dictation, then reading) and the rest are production; when the new slots cannot cover the missing kinds, the reviews are chosen to cover them instead (oldest of each kind first); when the reviews already cover everything, the old variety rule (`SESSION_MIX`) applies.
 - **The seed is re-synced on every launch** (titles, notes, prerequisites, order), keeping each node's manual status, so later hand edits to `skill-map.json` reach an existing install.
-- **Export includes the API key** because the spec says export writes every table and the key lives in `settings`. Treat export files as private.
+- **No file that leaves the device holds the API key** (changed 2026-12-30; exports used to include it). The field is dropped, and the key is also cut out of any text it was pasted into. Export for review goes further and removes anything that looks like a key. Import never takes a key from a file; the one on the device stays.
 - **Rank titles.** The six named titles sit at ranks 1, 3, 5, 9, 14 and 20; the fourteen in between are my fill-ins (`RANK_TITLES` in constants).
 - **Dictation is graded locally by string comparison** (phase 3), not by the model: exact match is Correct, accent-only or two-letter slips are Minor.
 - **Welcome screen before placement.** First launch asks for a name and a key (or demo mode), then offers placement or "start from the beginning".
