@@ -49,6 +49,11 @@ export interface Snapshot {
   shop: CatalogItem[];
 }
 
+/** Cards whose latest answer is saved but not graded yet, so their schedule is out of date. */
+export function cardsAwaitingGrade(attempts: Attempt[]): Set<string> {
+  return new Set(attempts.flatMap((a) => (a.verdict === 'pending' && a.cardId ? [a.cardId] : [])));
+}
+
 /** Read every table in one read transaction and derive everything else. Nothing here is stored. */
 export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> {
   // Make sure the settings row exists before the read-only transaction opens.
@@ -89,6 +94,7 @@ export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> 
     wardRow ? { acquiredAt: wardRow.acquiredAt } : null,
   );
   const rank = rankForXp(xp);
+  const waiting = cardsAwaitingGrade(raw.attempts);
   return {
     ...raw,
     views,
@@ -97,7 +103,7 @@ export async function loadSnapshot(db: PolarDb, now: number): Promise<Snapshot> 
     francs: francBalance(raw.rewards),
     parcels: parcelCount(raw.rewards),
     rank,
-    dueReviewCount: raw.cards.filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now).length,
+    dueReviewCount: raw.cards.filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now && !waiting.has(c.id)).length,
     activeSession,
     cycle,
     streak: streakResult.streak,

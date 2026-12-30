@@ -247,7 +247,7 @@ describe('lesson session', () => {
     expect(await db.cards.count()).toBe(6);
   });
 
-  it('abandon keeps graded attempts and cards, drops pending ones', async () => {
+  it('abandon keeps every answer given, graded or waiting', async () => {
     const db = await makeDb();
     const llm = createFakeLlm();
     const s = await startLessonSession(db, llm, { now: T0 });
@@ -257,11 +257,11 @@ describe('lesson session', () => {
     await submitAnswer(db, llm, { sessionId: s.id, cardId: cards[1].id, answer: 'x', now: T0 });
     await abandonSession(db, s.id);
     const attempts = await db.attempts.toArray();
-    expect(attempts).toHaveLength(1);
-    expect(attempts[0].verdict).toBe('correct');
+    expect(attempts.map((a) => a.verdict).sort()).toEqual(['correct', 'pending']);
     expect(await db.cards.count()).toBe(6);
     llm.failWith(null);
-    // The answered card is not reused; the other five are, plus one generated.
+    expect(await gradePending(db, llm, T0 + 500)).toMatchObject({ graded: 1, remaining: 0 });
+    // The answered cards are not reused; the other four are, plus two generated.
     const next = await startLessonSession(db, llm, { now: T0 + 1000 });
     expect(next.cardIds).not.toContain(cards[0].id);
     expect(llm.calls.generateExercises).toBe(2);

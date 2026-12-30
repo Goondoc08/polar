@@ -27,7 +27,7 @@ export function LeaveSheet({
             <button type="button" className="btn btn--block" onClick={onDiscard}>
               Discard session
             </button>
-            <p className="small muted">Unanswered questions are dropped; graded answers are kept.</p>
+            <p className="small muted">Unanswered questions are dropped; your answers are kept.</p>
           </>
         )}
       </div>

@@ -7,7 +7,7 @@ import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import type { Attempt, Card, Cefr, Session } from '../domain/types';
 import { finishPlacement, placementProgress, skipPlacement, startPlacement } from '../services/placement';
-import { getSessionCards, gradePending, submitAnswer } from '../services/session';
+import { DEMO_GRADE_MESSAGE, getSessionCards, gradePending, submitAnswer } from '../services/session';
 import './../styles/session.css';
 
 type Stage =
@@ -80,11 +80,12 @@ export function PlacementScreen() {
     }
   }
 
-  async function wrapUp(session: Session) {
+  async function wrapUp(session: Session, problem: string | null = null) {
     setError(null);
     try {
       const progress = await placementProgress(db, session.id);
       if (progress.hasPending) {
+        setError(problem);
         setStage({ name: 'offline', session });
         return;
       }
@@ -100,14 +101,17 @@ export function PlacementScreen() {
   async function retryGrading(session: Session) {
     setBusy(true);
     setError(null);
+    let problem: string | null = null;
     try {
       const settings = await getSettings(db);
-      await gradePending(db, getLlmClient(settings), Date.now());
+      if (settings.demoMode) throw new Error(DEMO_GRADE_MESSAGE);
+      const r = await gradePending(db, getLlmClient(settings), Date.now());
+      if (r.error && r.remaining > 0) problem = r.error.message;
     } catch (e) {
-      setError(errorText(e, 'Could not grade right now.'));
+      problem = errorText(e, 'Could not grade right now.');
     }
     setBusy(false);
-    await wrapUp(session);
+    await wrapUp(session, problem);
   }
 
   if (stage.name === 'loading') {

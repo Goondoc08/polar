@@ -146,7 +146,7 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
               >
                 Discard it and practise this
               </button>
-              <p className="small muted">Unanswered questions are dropped; graded answers are kept.</p>
+              <p className="small muted">Unanswered questions are dropped; your answers are kept.</p>
             </>
           ) : (
             <>

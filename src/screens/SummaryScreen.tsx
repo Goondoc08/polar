@@ -9,7 +9,7 @@ import { REWARDS, SUMMARY_MOMENT_WINDOW_MS } from '../domain/constants';
 import { francWord, formatFrancs, SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
 import { getConversationDebrief, type ConversationDebrief } from '../services/conversation';
-import { getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
+import { DEMO_GRADE_MESSAGE, getSessionSummary, gradePending, startLessonSession, type SessionSummary } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
 import { SpeakButton } from '../components/SpeakButton';
 import { Stamp } from '../components/Stamp';
@@ -123,6 +123,10 @@ export function SummaryScreen() {
     setGradeNote(null);
     try {
       const settings = await getSettings(db);
+      if (settings.demoMode) {
+        setGradeNote(DEMO_GRADE_MESSAGE);
+        return;
+      }
       const r = await gradePending(db, getLlmClient(settings), Date.now());
       if (r.remaining > 0) {
         setGradeNote(r.error?.message ?? 'Some answers are still waiting to be graded.');
