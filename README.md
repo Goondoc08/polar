@@ -109,5 +109,5 @@ All four phases in the spec are built and tagged (`phase-1` to `phase-4`). What 
 - Streak ward only protects while equipped, because equip history is not stored.
 - The app ships as one JavaScript bundle of about 1.2 MB (about 310 KB gzipped). Fine once cached; the first load on a slow connection is slow.
 - If a session is abandoned, the answers given in it stay, and any still waiting are graded later.
-- An answer the model refuses every time stays queued. It is asked again when the app opens.
+- An answer the model refuses every time stays queued. It is asked again when the app is next opened or on **Grade now**.
 - The Android back button during an interview is caught by a history guard that has only been tested in desktop Chromium.

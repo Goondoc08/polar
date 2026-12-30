@@ -1,7 +1,6 @@
 import { liveQuery } from 'dexie';
 import { useEffect } from 'react';
 import { getLlmClient } from '../api';
-import type { LlmError } from '../api/types';
 import { db } from '../db/db';
 import { getSettings } from '../db/seed';
 import { gradePending } from '../services/session';
@@ -19,6 +18,8 @@ export function PendingGrader() {
     let running = false;
     let tries = 0;
     let known = 0;
+    /** Answers the model will not grade. Left alone until the app is next opened, or Grade now. */
+    const declined = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const canRun = () =>
@@ -37,7 +38,8 @@ export function PendingGrader() {
       if (running || !alive || !canRun()) return;
       running = true;
       clearTimeout(timer);
-      let error: LlmError | null = null;
+      let unreachable = false;
+      let stuck = false;
       try {
         const pending = await db.attempts.where('verdict').equals('pending').count();
         if (pending > 0 && alive) {
@@ -45,16 +47,23 @@ export function PendingGrader() {
           // The demo's canned grader must never mark real answers.
           if (settings.demoMode) return;
           const grade = async () => {
-            error = (await gradePending(db, getLlmClient(settings), Date.now())).error;
+            await gradePending(db, getLlmClient(settings), Date.now(), undefined, {
+              skip: declined,
+              onError: (id, { kind }) => {
+                if (kind === 'refused' || kind === 'bad_output') declined.add(id);
+                else if (kind === 'offline' || kind === 'busy') unreachable = true;
+                else stuck = true;
+              },
+            });
           };
           // One tab at a time, where the browser can enforce it.
           if (navigator.locks) await navigator.locks.request('polar-grade-pending', { ifAvailable: true }, (lock) => (lock ? grade() : undefined));
           else await grade();
         }
-        const left = await db.attempts.where('verdict').equals('pending').count();
-        const kind = (error as LlmError | null)?.kind;
-        // Only trouble reaching the service is worth asking about again on a timer.
-        if (left > 0 && (!kind || kind === 'offline' || kind === 'busy')) later();
+        const ids = (await db.attempts.where('verdict').equals('pending').primaryKeys()) as string[];
+        // Only trouble reaching the service is worth asking about again on a timer; a rejected key or
+        // model name (stuck) needs the learner first.
+        if (ids.some((id) => !declined.has(id)) && (unreachable || !stuck)) later();
       } catch {
         // Grading is best effort; the answers stay queued.
       } finally {

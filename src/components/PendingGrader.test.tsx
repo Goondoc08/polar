@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setLlmClientOverride } from '../api';
+import { LlmError } from '../api/types';
 import { db, TABLE_NAMES } from '../db/db';
 import { ensureSeeded, updateSettings } from '../db/seed';
 import { createFakeLlm } from '../test/fakeLlm';
@@ -55,6 +56,28 @@ it('does not keep asking about an answer the service will not grade', async () =
   await vi.waitFor(() => expect(llm.calls.gradeAnswer).toBe(2));
   await tick(GRADE_RETRY_MS[2] * 3);
   expect(llm.calls.gradeAnswer).toBe(2);
+});
+
+it('retries a busy answer without asking again about a refused one', async () => {
+  const llm = createFakeLlm();
+  setLlmClientOverride(llm);
+  const s = await startLessonSession(db, llm, { now: Date.now(), speechAvailable: false });
+  llm.failWith('busy');
+  for (const [i, answer] of ['refuse', 'busy'].entries())
+    await submitAnswer(db, llm, { sessionId: s.id, cardId: s.cardIds[i], answer, now: Date.now() + i });
+  llm.failWith(null);
+  const asked: string[] = [];
+  llm.gradeAnswer = async ({ answer }) => {
+    asked.push(answer);
+    if (answer === 'refuse' || asked.length < 3) throw new LlmError(answer === 'refuse' ? 'refused' : 'busy', 'x');
+    return { verdict: 'correct', corrected: '', errorTags: [], explanation: '' };
+  };
+  render(<PendingGrader />);
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await tick(50);
+  await tick(GRADE_RETRY_MS[0]);
+  await vi.waitFor(() => expect(asked).toEqual(['refuse', 'busy', 'busy']));
+  await vi.waitFor(async () => expect((await verdicts()).sort()).toEqual(['correct', 'pending']));
 });
 
 it('leaves real answers alone in demo mode', async () => {

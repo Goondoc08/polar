@@ -31,7 +31,7 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **The seed is re-synced on every launch** (titles, notes, prerequisites, order), keeping each node's manual status, so later hand edits to `skill-map.json` reach an existing install.
 - **No file that leaves the device holds the API key** (changed 2026-12-30; exports used to include it). The field is dropped, and the key is also cut out of any text it was pasted into. Export for review goes further and removes anything that looks like a key. Import never takes a key from a file; the one on the device stays.
 - **Rank titles.** The six named titles sit at ranks 1, 3, 5, 9, 14 and 20; the fourteen in between are my fill-ins (`RANK_TITLES` in constants).
-- **Dictation is graded locally by string comparison** (phase 3), not by the model: exact match is Correct, accent-only or two-letter slips are Minor.
+- **Dictation is graded locally by string comparison** (phase 3), not by the model: exact match is Correct, accent-only or two-letter slips are Minor (narrowed in the review of 2026-12-30, below).
 - **Welcome screen before placement.** First launch asks for a name and a key (or demo mode), then offers placement or "start from the beginning".
 - **Mastery rewards need card evidence alone** (four reviewed cards scoring over the line with placement credit ignored).
 - **Only offline and busy errors queue an answer.** A rejected key or a malformed reply is shown at once and the answer stays in the field.

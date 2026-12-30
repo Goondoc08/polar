@@ -66,6 +66,13 @@ function NumberField({
   );
 }
 
+/** True when `part` is `whole` with some characters deleted. */
+function isPieceOf(part: string, whole: string): boolean {
+  let i = 0;
+  for (const c of whole) if (c === part[i]) i++;
+  return i === part.length;
+}
+
 type Confirm = { kind: 'redo' } | { kind: 'import'; data: ExportFile; fileName: string; here: ProgressCounts } | null;
 
 function SettingsForm({
@@ -87,13 +94,17 @@ function SettingsForm({
   };
   const [unsaved, setUnsaved] = useState(false);
 
-  // A key is saved as it is pasted or typed, but clearing the field or typing something else never
-  // replaces a saved one: it cannot be read back from anywhere.
+  // A key is saved as it is pasted or typed, but editing or clearing the field never replaces a
+  // saved one with a piece of it: the whole key cannot be read back from anywhere.
   const [savedKey, setSavedKey] = useState(initial.apiKey);
+  const pasted = useRef(false);
   function changeKey(raw: string) {
     setApiKey(raw);
     const key = raw.trim();
-    if (!key.startsWith('sk-')) return;
+    const whole = pasted.current;
+    pasted.current = false;
+    if (!key.startsWith('sk-') || key === savedKey) return;
+    if (savedKey && !whole && (key.length < savedKey.length || isPieceOf(key, savedKey))) return;
     setSavedKey(key);
     save({ apiKey: key });
   }
@@ -216,6 +227,9 @@ function SettingsForm({
               autoComplete="off"
               value={apiKey}
               aria-describedby="set-key-note"
+              onPaste={() => {
+                pasted.current = true;
+              }}
               onChange={(e) => changeKey(e.target.value)}
               onBlur={() => setApiKey((k) => k.trim())}
             />
@@ -226,8 +240,8 @@ function SettingsForm({
           <p id="set-key-note" className="small muted" aria-live="polite">
             {apiKey.trim() !== '' && !apiKey.trim().startsWith('sk-')
               ? `That does not look like an Anthropic key (they start with sk-)${savedKey ? '. Your saved key is kept' : ''}.`
-              : apiKey.trim() === '' && savedKey
-                ? 'Your saved key is kept. Paste a new one to replace it.'
+              : savedKey && apiKey.trim() !== savedKey
+                ? 'Your saved key is kept. Paste a whole new one to replace it.'
                 : 'Stored only on this device.'}
           </p>
           {savedKey ? (

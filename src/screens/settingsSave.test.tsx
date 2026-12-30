@@ -33,6 +33,18 @@ it('clearing the key field or typing something else keeps the saved key', async 
   await waitFor(async () => expect((await saved()).apiKey).toBe('sk-ant-new'));
 });
 
+it('deleting characters never saves a piece of the key', async () => {
+  const user = userEvent.setup();
+  const field = await screen.findByLabelText('Anthropic API key');
+  await user.type(field, '{Backspace}{Backspace}{Backspace}');
+  await settle();
+  expect((await saved()).apiKey).toBe(KEY);
+  expect(screen.getByText(/Your saved key is kept/)).toBeInTheDocument();
+  await user.type(field, '{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}');
+  await settle();
+  expect((await saved()).apiKey).toBe(KEY);
+});
+
 it('Remove key deletes it', async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Remove key' }));

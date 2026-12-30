@@ -66,6 +66,15 @@ describe('what is sent', () => {
   });
 });
 
+it('turning backup off while a push runs leaves nothing armed', async () => {
+  await answer();
+  await backup.connect(URL_, TOKEN);
+  const pushing = backup.pushNow();
+  backup.disconnect();
+  await pushing;
+  expect(backup.getStatus()).toMatchObject({ state: 'unconfigured', lastSuccessAt: null });
+});
+
 describe('when it runs', () => {
   it('backs up by itself after a change and a quiet spell', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'], shouldAdvanceTime: true });

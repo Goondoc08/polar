@@ -532,6 +532,7 @@ export async function gradePending(
   llm: LlmClient,
   now: number,
   catalog: CatalogItem[] = itemCatalog.items,
+  opts: { skip?: ReadonlySet<string>; onError?: (attemptId: string, error: LlmError) => void } = {},
 ): Promise<{ graded: number; remaining: number; error: LlmError | null }> {
   const pending = (await db.attempts.where('verdict').equals('pending').toArray()).sort(
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
@@ -539,9 +540,11 @@ export async function gradePending(
   let graded = 0;
   let error: LlmError | null = null;
   for (const attempt of pending) {
-    if (!attempt.cardId || beingChecked.has(attempt.id)) continue;
+    if (!attempt.cardId || opts.skip?.has(attempt.id) || beingChecked.has(attempt.id)) continue;
     beingChecked.add(attempt.id);
     try {
+      // Another run may have graded it since the list was read.
+      if ((await db.attempts.get(attempt.id))?.verdict !== 'pending') continue;
       const card = await db.cards.get(attempt.cardId);
       if (!card) continue;
       const grade = await gradeCard(db, llm, card, attempt.answer);
@@ -555,6 +558,7 @@ export async function gradePending(
       // Whatever went wrong, this answer stays queued and the rest still get their turn, unless
       // the reason holds for all of them.
       error = e instanceof LlmError ? e : new LlmError('other', 'Something went wrong while grading. Try again.');
+      opts.onError?.(attempt.id, error);
       if (error.kind === 'offline' || error.kind === 'no_key' || error.kind === 'auth') break;
     } finally {
       beingChecked.delete(attempt.id);

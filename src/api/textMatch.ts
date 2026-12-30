@@ -84,8 +84,12 @@ function digitsInWords(s: string, feminine: boolean): string {
     return feminine ? w.replace(/\bun$/, 'une') : w;
   };
   return s
+    .replace(/(\d)[ \u00a0\u202f](?=\d{3}(?!\d))/g, '$1')
+    .replace(/(\d+),(\d{2})\s*(?:€|euros?(?!\p{L}))/giu, '$1 euros $2 ')
     .replace(/€/g, ' euros ')
-    .replace(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b/gi, (_m, h: string, m?: string) => {
+    .replace(/(?<!\d)1(er|re|ère)(?!\p{L})/giu, (_m, end: string) => (/er/i.test(end) ? 'premier' : 'première'))
+    .replace(/(?<!\d)1(?=\s+heure(?!\p{L}))/giu, 'une')
+    .replace(/(?<!\d)(\d{1,2})\s*(?:h(?!\p{L})|:(?=\d{2}))\s*(\d{2}(?!\d))?/giu, (_m, h: string, m?: string) => {
       const hours = Number(h) === 1 ? 'une heure' : `${numberInWords(Number(h)).replace(/\bun$/, 'une')} heures`;
       return ` ${hours} ${m && Number(m) > 0 ? numberInWords(Number(m)) : ''} `;
     })
@@ -157,11 +161,23 @@ function slipsAllowed(word: string): number {
   return word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
 }
 
+/** The two differ only by an ending nobody can hear: né and née, mange and mangent, chat and chats. */
+function soundsSame(a: string, b: string): boolean {
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  if (!long.startsWith(short)) return false;
+  const end = long.slice(short.length);
+  return /[éiu]$/.test(short) ? /^(e|s|es)$/.test(end) : short.length >= 3 && /^(s|nt)$/.test(end);
+}
+
 /** Total letters off when every word is there and none is off by more than a slip; Infinity otherwise. */
 function typingSlips(a: string[], r: string[]): number {
   if (a.length !== r.length) return Infinity;
   let total = 0;
   for (let i = 0; i < r.length; i++) {
+    if (soundsSame(a[i], r[i])) {
+      total += 1;
+      continue;
+    }
     const off = levenshtein(bare(a[i]), bare(r[i]));
     if (off > slipsAllowed(bare(r[i]))) return Infinity;
     total += off;
@@ -176,7 +192,13 @@ function typingSlips(a: string[], r: string[]): number {
  * another word is Wrong, and carries no error tag: a missed word is not a spelling error.
  */
 export function gradeDictation(answer: string, reference: string): GradeResult {
-  const feminine = /\bune\b/i.test(reference) && !/\bun\b/i.test(reference);
+  // The digit 1 can stand for un or une: take whichever fits.
+  const [un, une] = [false, true].map((feminine) => gradeAs(answer, reference, feminine));
+  const order = ['correct', 'minor', 'wrong'];
+  return order.indexOf(une.verdict) < order.indexOf(un.verdict) ? une : un;
+}
+
+function gradeAs(answer: string, reference: string, feminine: boolean): GradeResult {
   const literal = [dictationWords(answer).join(' '), dictationWords(reference).join(' ')];
   const a = sameSpelling(dictationWords(digitsInWords(answer, feminine)));
   const r = sameSpelling(dictationWords(digitsInWords(reference, feminine)));

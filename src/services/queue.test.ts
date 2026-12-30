@@ -178,6 +178,26 @@ describe('the queue', () => {
     expect(r.error).toBeInstanceOf(LlmError);
   });
 
+  it('two runs at once ask about each answer only once', async () => {
+    const db = await makeDb();
+    const { session, cards } = await lesson(db);
+    const off = createFakeLlm();
+    off.failWith('offline');
+    for (const [i, c] of cards.slice(0, 3).entries())
+      await submitAnswer(db, off, { sessionId: session.id, cardId: c.id, answer: `a${i}`, now: T0 + i });
+    const llm = createFakeLlm();
+    const asked: string[] = [];
+    llm.gradeAnswer = async ({ answer }) => {
+      asked.push(answer);
+      if (answer === 'a0') await new Promise((r) => setTimeout(r, 100));
+      return GOOD;
+    };
+    const first = gradePending(db, llm, T0 + 10);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await Promise.all([first, gradePending(db, llm, T0 + 11)]);
+    expect(asked.sort()).toEqual(['a0', 'a1', 'a2']);
+  });
+
   it('settles each finished session as it goes, so stopping half-way loses nothing', async () => {
     const db = await makeDb();
     const llm = createFakeLlm();

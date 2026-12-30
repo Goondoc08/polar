@@ -348,12 +348,16 @@ export function createBackup(db: PolarDb, seed: SkillMapSeed) {
     const settings = backupSettings();
     if (!settings) return { ok: false, skipped: 'unconfigured' };
     if (!force && blocked()) return { ok: false, skipped: 'blocked' };
+    // Backup can be turned off, or pointed elsewhere, while this runs: its result then means nothing.
+    const record = (patch: Partial<Persisted>) => {
+      if (JSON.stringify(backupSettings()) === JSON.stringify(settings)) persist(patch);
+    };
     const seq = changeSeq;
     pushing = true;
     emit();
     try {
       if (!(await hasProgress(db))) {
-        persist({ dirty: false, lastError: null });
+        record({ dirty: false, lastError: null });
         return { ok: true, skipped: 'empty' };
       }
       if (!force && !persisted.seeded) {
@@ -364,12 +368,12 @@ export function createBackup(db: PolarDb, seed: SkillMapSeed) {
             'The server already has a Polar backup. Restore it, or tap Back up now to save this phone\'s data as the newest one.',
           );
         }
-        persist({ seeded: true });
+        record({ seeded: true });
       }
       const snapshot = await createSnapshot(db, Date.now());
       const digest = await digestOf(JSON.stringify(snapshot.tables));
       if (!force && digest === persisted.digest && !dailyDue()) {
-        persist({ dirty: changeSeq !== seq, lastError: null });
+        record({ dirty: changeSeq !== seq, lastError: null });
         return { ok: true, skipped: 'up_to_date' };
       }
       const body = JSON.stringify(snapshot);
@@ -389,11 +393,11 @@ export function createBackup(db: PolarDb, seed: SkillMapSeed) {
       );
       attempts = 0;
       clearRetry();
-      persist({ lastSuccessAt: savedAt, lastError: null, seeded: true, digest, dirty: changeSeq !== seq });
+      record({ lastSuccessAt: savedAt, lastError: null, seeded: true, digest, dirty: changeSeq !== seq });
       return { ok: true };
     } catch (e) {
       const error = problemOf(e);
-      persist({ lastError: error });
+      record({ lastError: error });
       if (error.retryable) scheduleRetry();
       return { ok: false, error };
     } finally {
