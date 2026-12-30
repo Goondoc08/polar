@@ -29,9 +29,9 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **Unanswered generated exercises are reused before generating more.** Saves API calls after an abandoned session.
 - **Session mix.** Every normal session holds production, dictation and reading: the reviews are taken oldest first, then the new cards supply the kinds still missing (production, then dictation, then reading) and the rest are production; when the new slots cannot cover the missing kinds, the reviews are chosen to cover them instead (oldest of each kind first); when the reviews already cover everything, the old variety rule (`SESSION_MIX`) applies.
 - **The seed is re-synced on every launch** (titles, notes, prerequisites, order), keeping each node's manual status, so later hand edits to `skill-map.json` reach an existing install.
-- **Export includes the API key** because the spec says export writes every table and the key lives in `settings`. Treat export files as private.
+- **No file that leaves the device holds the API key** (changed 2026-12-30; exports used to include it). The field is dropped, and the key is also cut out of any text it was pasted into. Export for review goes further and removes anything that looks like a key. Import never takes a key from a file; the one on the device stays.
 - **Rank titles.** The six named titles sit at ranks 1, 3, 5, 9, 14 and 20; the fourteen in between are my fill-ins (`RANK_TITLES` in constants).
-- **Dictation is graded locally by string comparison** (phase 3), not by the model: exact match is Correct, accent-only or two-letter slips are Minor.
+- **Dictation is graded locally by string comparison** (phase 3), not by the model: exact match is Correct, accent-only or two-letter slips are Minor (narrowed in the review of 2026-12-30, below).
 - **Welcome screen before placement.** First launch asks for a name and a key (or demo mode), then offers placement or "start from the beginning".
 - **Mastery rewards need card evidence alone** (four reviewed cards scoring over the line with placement credit ignored).
 - **Only offline and busy errors queue an answer.** A rejected key or a malformed reply is shown at once and the answer stays in the field.
@@ -89,3 +89,23 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **The interview is set in present-day France;** only the app's look is 1940s. The partner speaks modern everyday French for a traveller (euros, cards and phones exist).
 - **Reward moments show once:** rank-up, case-closed and parcel moments appear only within two minutes of the session finishing (`SUMMARY_MOMENT_WINDOW_MS`), and never hide the summary: the parcel moment's button is Continue, and the summary itself links to the parcel.
 - **Known soft spot:** an interview pays normal rewards even for very short turns.
+
+## Review of 2026-12-30: backup
+
+- **Automatic backup goes to backup-receiver** as app `polar`, following the halfedge-app-stack rules. The client in `src/db/backup.ts` is ported from NAM Fit's, because the original Dexie client's repo was not at hand.
+- **The settings table is backed up without the API key**, rather than left out: the cycle length and anchor date in it decide the streak.
+- **The quiet spell is two minutes, not 30 seconds, and unchanged data is not re-sent.** The server keeps the newest 30 files; one file per answer would push a good one out within a week.
+- **Restore goes through the same checks as an import** and runs in one transaction, so a damaged backup changes nothing.
+- **Polar asks the browser to keep its storage** (`navigator.storage.persist`) at launch, and Settings says so when the browser has not agreed.
+
+## Review of 2026-12-30: fixes
+
+- **A review is dated when it was answered**, rewards when it was graded. The schedule is about memory; the reward is about now.
+- **A card with an answer waiting to be graded is not due.** It has been practised, only its schedule is late.
+- **Discarding a session keeps answers waiting to be graded.** The button said answers are kept, and they were not.
+- **Queued answers are retried while the app is open** after 30 s, 2 min, then every 5 min, and only when the service was unreachable or busy.
+- **A slow or failing service queues the answer (`busy`)**; the learner is asked to act only when they can fix it.
+- **Dictation: a changed or missing short word is wrong.** "Six" for "dix" is another number, not a typing slip.
+- **The key field never clears a saved key.** Removing it has its own button.
+- **An import repairs a broken setting or card schedule** instead of refusing the file: refusing a backup over one row would cost everything else.
+- **Default models and prompts were left alone** at Nicholas's request; the advice is in `docs/review-2026-12-30.md`.

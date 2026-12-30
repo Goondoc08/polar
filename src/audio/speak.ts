@@ -34,6 +34,31 @@ export function hasFrenchVoice(): boolean {
   return listFrenchVoices().length > 0;
 }
 
+/** How long after the app opens a missing French voice may still be on its way. */
+export const VOICES_LATE_MS = 2500;
+let voicesAskedAt: number | null = null;
+
+/** Asks the browser for its voices, which is what makes Android start loading them. Called at launch. */
+export function warmUpVoices(): void {
+  voicesAskedAt ??= Date.now();
+  synth()?.getVoices();
+}
+
+/** For tests: forget when the voices were first asked for. */
+export function resetVoiceWait(): void {
+  voicesAskedAt = null;
+}
+
+/** Milliseconds the browser may still need before "no French voice" can be believed. 0 when it is settled. */
+export function voiceWaitLeft(): number {
+  const s = synth();
+  if (!s || hasFrenchVoice()) return 0;
+  // A list with other languages in it has loaded; this device has no French.
+  if (s.getVoices().length > 0) return 0;
+  voicesAskedAt ??= Date.now();
+  return Math.max(0, voicesAskedAt + VOICES_LATE_MS - Date.now());
+}
+
 /** Calls back whenever the browser's voice list changes (it loads asynchronously on Android). */
 export function onVoicesChanged(cb: () => void): () => void {
   const s = synth();
@@ -75,9 +100,9 @@ export function stopSpeaking(): void {
  * Resolves true as soon as a French voice is listed, false after `timeoutMs`. Android loads its
  * voices late, so a session that starts on a cold load waits briefly before it plans dictation.
  */
-export function whenVoicesReady(timeoutMs = 800): Promise<boolean> {
+export function whenVoicesReady(timeoutMs = 2000): Promise<boolean> {
   if (hasFrenchVoice()) return Promise.resolve(true);
-  if (!synth()) return Promise.resolve(false);
+  if (!synth() || synth()!.getVoices().length > 0) return Promise.resolve(false);
   return new Promise((resolve) => {
     let off: () => void = () => {};
     const finish = (found: boolean) => {

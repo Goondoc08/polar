@@ -1,13 +1,27 @@
 import { useEffect, useState } from 'react';
-import { hasFrenchVoice, onVoicesChanged } from '../audio/speak';
+import { hasFrenchVoice, onVoicesChanged, voiceWaitLeft } from '../audio/speak';
 
 /** Whether the device has a French voice, kept current as the browser loads its voices (late on Android). */
 export function useFrenchVoice(): boolean {
-  const [has, setHas] = useState(hasFrenchVoice);
+  return useFrenchVoiceStatus() === 'yes';
+}
+
+export type VoiceStatus = 'yes' | 'waiting' | 'no';
+
+const read = (): VoiceStatus => (hasFrenchVoice() ? 'yes' : voiceWaitLeft() > 0 ? 'waiting' : 'no');
+
+/** The same, telling "none" from "not loaded yet": a dictation must not show its sentence too early. */
+export function useFrenchVoiceStatus(): VoiceStatus {
+  const [status, setStatus] = useState(read);
   useEffect(() => {
-    const update = () => setHas(hasFrenchVoice());
+    const update = () => setStatus(read());
     update();
-    return onVoicesChanged(update);
+    const timer = setTimeout(update, voiceWaitLeft() + 20);
+    const off = onVoicesChanged(update);
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
   }, []);
-  return has;
+  return status;
 }

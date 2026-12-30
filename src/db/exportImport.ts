@@ -1,12 +1,19 @@
 import { defaultSettings } from '../domain/constants';
+import { newFsrsState } from '../domain/fsrs';
 import { GEAR_SLOTS } from '../domain/types';
 import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
 import { SCHEMA_VERSION, TABLE_NAMES, type PolarDb } from './db';
+import { redact, type RedactOptions } from './redact';
+
+/** Settings as they leave the device: never with the API key. */
+export type ExportedSettings = Omit<Settings, 'apiKey'>;
 
 export interface ExportFile {
   app: 'polar';
   schemaVersion: number;
   exportedAt: string;
+  /** Set on a file made with "Export for review". It holds the same tables and can be imported. */
+  purpose?: 'review';
   tables: {
     nodes: SkillNode[];
     cards: Card[];
@@ -14,7 +21,7 @@ export interface ExportFile {
     sessions: Session[];
     rewards: Reward[];
     inventory: InventoryRow[];
-    settings: Settings[];
+    settings: ExportedSettings[];
   };
 }
 
@@ -25,8 +32,12 @@ function localDateString(ms: number): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-export async function exportAll(db: PolarDb, now: number): Promise<ExportFile> {
-  return db.transaction(
+/**
+ * Every table, without the API key. The key is dropped with its field, and also cut out of any text
+ * it was pasted into by mistake. `strict` removes everything that looks like a key.
+ */
+export async function exportAll(db: PolarDb, now: number, options: RedactOptions = {}): Promise<ExportFile> {
+  const file = await db.transaction(
     'r',
     [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.inventory, db.settings],
     async () => ({
@@ -44,6 +55,13 @@ export async function exportAll(db: PolarDb, now: number): Promise<ExportFile> {
       },
     }),
   );
+  const known = [...file.tables.settings.map((s) => s.apiKey ?? ''), ...(options.known ?? [])];
+  return redact<ExportFile>(file, { ...options, known });
+}
+
+/** "Export for review": everything but the key, and nothing that even looks like one. */
+export async function exportForReview(db: PolarDb, now: number, known: string[] = []): Promise<ExportFile> {
+  return { ...(await exportAll(db, now, { strict: true, known })), purpose: 'review' };
 }
 
 type Row = Record<string, unknown>;
@@ -60,12 +78,51 @@ function fields(spec: Record<string, (v: unknown) => boolean>): Check {
 
 const ROW_CHECKS: Partial<Record<(typeof TABLE_NAMES)[number], Check>> = {
   nodes: fields({ type: isStr, title: isStr }),
-  cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: isNum }),
+  cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: (v) => v === null || isNum(v) }),
   sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray, note: (v) => v === undefined || isStr(v) }),
   attempts: fields({ nodeId: isStr, sessionId: isStr, verdict: isStr, errorTags: Array.isArray }),
   rewards: fields({ currency: isStr, amount: isNum }),
   inventory: fields({ itemId: isStr, equippedSlot: (v) => v === null || (GEAR_SLOTS as readonly unknown[]).includes(v) }),
 };
+
+/** A setting the app could not run with falls back to its default. */
+function checkedSettings(given: Row): Settings {
+  const defaults = defaultSettings(localDateString(Date.now()));
+  const text = (v: unknown, or: string) => (isStr(v) ? (v as string) : or);
+  const int = (v: unknown, min: number, max: number, or: number) =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : or;
+  const models = isObj(given.models) ? (given.models as Row) : {};
+  const anchor = text(given.cycleAnchor, '');
+  return {
+    ...defaults,
+    ...(given as Partial<Settings>),
+    id: 'settings',
+    models: {
+      generation: text(models.generation, '').trim() || defaults.models.generation,
+      grading: text(models.grading, '').trim() || defaults.models.grading,
+    },
+    demoMode: given.demoMode === true,
+    sessionLength: int(given.sessionLength, 3, 12, defaults.sessionLength),
+    cycleLength: int(given.cycleLength, 2, 14, defaults.cycleLength),
+    cycleTarget: int(given.cycleTarget, 1, 20, defaults.cycleTarget),
+    cycleAnchor: /^\d{4}-\d{2}-\d{2}$/.test(anchor) && !Number.isNaN(Date.parse(anchor)) ? anchor : defaults.cycleAnchor,
+    voice: text(given.voice, defaults.voice),
+    detectiveName: text(given.detectiveName, defaults.detectiveName),
+    placementDone: typeof given.placementDone === 'boolean' ? given.placementDone : defaults.placementDone,
+  };
+}
+
+/** A card whose schedule cannot be read would block grading; it keeps its text and starts its schedule again. */
+function checkedCard(card: Card): Card {
+  const f = card.fsrs;
+  const ok =
+    [f.due, f.stability, f.difficulty, f.reps, f.lapses, f.state].every(isNum) &&
+    (f.last_review == null || isNum(f.last_review)) &&
+    isNum(card.due);
+  if (ok) return card;
+  const fsrs = newFsrsState(isNum(card.due) ? card.due : Date.now());
+  return { ...card, fsrs, due: fsrs.due };
+}
 
 export function parseExport(data: unknown): ExportFile {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
@@ -102,22 +159,17 @@ export function parseExport(data: unknown): ExportFile {
   if (settingsRows.length !== 1 || settingsRows[0].id !== 'settings') {
     throw new Error('The settings in this export file are not valid (expected exactly one settings row).');
   }
-  const defaults = defaultSettings(localDateString(Date.now()));
-  const given = settingsRows[0] as Partial<Settings>;
-  const settings: Settings = {
-    ...defaults,
-    ...given,
-    models: { ...defaults.models, ...(isObj(given.models) ? given.models : {}) },
-    id: 'settings',
-  };
+  // A key in the file (older exports hold one) is never used: see importAll.
+  const { apiKey: _ignored, ...settings } = checkedSettings(settingsRows[0]);
   return {
     app: 'polar',
     schemaVersion: f.schemaVersion,
     exportedAt: typeof f.exportedAt === 'string' ? f.exportedAt : '',
-    tables: { ...(t as unknown as ExportFile['tables']), settings: [settings] },
+    tables: { ...(t as unknown as ExportFile['tables']), cards: (t.cards as Card[]).map(checkedCard), settings: [settings] },
   };
 }
 
+/** Replaces every table with the file's. This device's API key stays: files do not carry one. */
 export async function importAll(db: PolarDb, data: unknown): Promise<void> {
   const file = parseExport(data);
   const t = file.tables;
@@ -125,6 +177,7 @@ export async function importAll(db: PolarDb, data: unknown): Promise<void> {
     'rw',
     [db.nodes, db.cards, db.attempts, db.sessions, db.rewards, db.inventory, db.settings],
     async () => {
+      const apiKey = (await db.settings.get('settings'))?.apiKey ?? '';
       await Promise.all([
         db.nodes.clear(),
         db.cards.clear(),
@@ -140,27 +193,34 @@ export async function importAll(db: PolarDb, data: unknown): Promise<void> {
       await db.sessions.bulkAdd(t.sessions);
       await db.rewards.bulkAdd(t.rewards);
       await db.inventory.bulkAdd(t.inventory);
-      await db.settings.bulkAdd(t.settings);
+      await db.settings.bulkAdd(t.settings.map((s) => ({ ...s, apiKey })));
     },
   );
 }
 
-export function exportFileName(now: number): string {
-  return `polar-export-${localDateString(now)}.json`;
+export function exportFileName(now: number, purpose: 'export' | 'review' = 'export'): string {
+  return `polar-${purpose}-${localDateString(now)}.json`;
 }
 
-export async function downloadExport(db: PolarDb): Promise<void> {
+/** Hands the file to the browser as a download and returns its name. */
+export async function downloadExport(
+  db: PolarDb,
+  purpose: 'export' | 'review' = 'export',
+  known: string[] = [],
+): Promise<string> {
   const now = Date.now();
-  const file = await exportAll(db, now);
+  const file = purpose === 'review' ? await exportForReview(db, now, known) : await exportAll(db, now, { known });
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = exportFileName(now);
+  a.download = exportFileName(now, purpose);
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // A phone can take a while to start the download; a link dropped too early saves nothing.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return a.download;
 }
 
 export async function readImportFile(file: File): Promise<unknown> {

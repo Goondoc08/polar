@@ -23,7 +23,7 @@
     { "shape": "translate", "type": "vocabulary", "band": "A2", "prompt": "The pharmacy closes at 7 pm.", "reference": "La pharmacie ferme à dix-neuf heures." },
     { "shape": "translate", "type": "vocabulary", "band": "A2", "prompt": "Which bus goes to the airport?", "reference": "Quel bus va à l'aéroport ?" },
     { "shape": "translate", "type": "vocabulary", "band": "A2", "prompt": "I lost my phone this morning.", "reference": "J'ai perdu mon téléphone ce matin." },
-    { "shape": "translate", "type": "situation", "band": "A2", "prompt": "Could you repeat that more slowly, please?", "reference": "Pouvez-vous répéter plus lentement, s'il vous plaît ?" },
+    { "shape": "translate", "type": "situation", "band": "A2", "prompt": "Could you repeat that more slowly, please?", "reference": "Pourriez-vous répéter plus lentement, s'il vous plaît ?" },
     { "shape": "translate", "type": "situation", "band": "A2", "prompt": "I would like to change my room.", "reference": "Je voudrais changer de chambre." },
     { "shape": "translate", "type": "grammar", "band": "B1", "prompt": "When I was young, I used to play football every weekend.", "reference": "Quand j'étais jeune, je jouais au football tous les week-ends." },
     { "shape": "translate", "type": "grammar", "band": "B1", "prompt": "If I had more time, I would travel more.", "reference": "Si j'avais plus de temps, je voyagerais davantage." },
@@ -57,7 +57,7 @@
     { "shape": "situation", "type": "situation", "band": "B1", "prompt": "You're at a car rental desk. Ask what the insurance covers and whether you can return the car in another city.", "reference": "Qu'est-ce que l'assurance couvre exactement ? Et est-ce que je peux rendre la voiture dans une autre ville ?" },
     { "shape": "situation", "type": "situation", "band": "B1", "prompt": "You're at a tourist office. Ask for a quiet village to visit and how to get there without a car.", "reference": "Pouvez-vous me conseiller un village tranquille à visiter ? Comment y aller sans voiture ?" },
 
-    { "shape": "dictation", "type": "grammar", "band": "A1", "prompt": "Listen and type what you hear.", "reference": "Je suis fatigué ce soir." },
+    { "shape": "dictation", "type": "grammar", "band": "A1", "prompt": "Listen and type what you hear.", "reference": "Je suis très malade ce soir." },
     { "shape": "dictation", "type": "vocabulary", "band": "A1", "prompt": "Listen and type what you hear.", "reference": "Nous voudrions une table pour deux personnes." },
     { "shape": "dictation", "type": "situation", "band": "A1", "prompt": "Listen and type what you hear.", "reference": "Où est la gare, s'il vous plaît ?" },
     { "shape": "dictation", "type": "vocabulary", "band": "A1", "prompt": "Listen and type what you hear.", "reference": "Il fait beau et chaud aujourd'hui." },

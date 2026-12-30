@@ -6,6 +6,7 @@ import { abandonSession, startLessonSession } from '../services/session';
 import { whenVoicesReady } from '../audio/speak';
 import { setManualMastery } from '../services/placement';
 import type { NodeView } from '../domain/strength';
+import { useMounted } from '../hooks/useMounted';
 import { useSnapshot } from '../hooks/useSnapshot';
 import { Bar } from './Bar';
 import { NodeStatusGlyph, STATUS_LABEL } from './NodeStatusGlyph';
@@ -14,6 +15,7 @@ import { NodeStatusGlyph, STATUS_LABEL } from './NodeStatusGlyph';
 export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => void }) {
   const { snapshot } = useSnapshot();
   const navigate = useNavigate();
+  const mounted = useMounted();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -51,7 +53,7 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
         preferredNodeId: node.id,
         speechAvailable: await whenVoicesReady(),
       });
-      navigate('/session');
+      if (mounted()) navigate('/session');
     } catch (e) {
       setProblem(
         e instanceof LlmError || e instanceof Error ? e.message : 'Could not start a session.',
@@ -146,7 +148,7 @@ export function NodeSheet({ view, onClose }: { view: NodeView; onClose: () => vo
               >
                 Discard it and practise this
               </button>
-              <p className="small muted">Unanswered questions are dropped; graded answers are kept.</p>
+              <p className="small muted">Unanswered questions are dropped; your answers are kept.</p>
             </>
           ) : (
             <>

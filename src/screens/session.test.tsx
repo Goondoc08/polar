@@ -125,7 +125,7 @@ describe('session screen', () => {
     await submitAnswer(db, llm, { sessionId: session.id, cardId: cards[0].id, answer: cards[0].reference, now: Date.now() });
     renderApp('/session');
     await user.click(await screen.findByRole('button', { name: 'Leave session' }));
-    expect(screen.getByText('Unanswered questions are dropped; graded answers are kept.')).toBeInTheDocument();
+    expect(screen.getByText('Unanswered questions are dropped; your answers are kept.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Discard session' }));
     expect(await screen.findByText('Home screen')).toBeInTheDocument();
     expect(await db.sessions.get(session.id)).toBeUndefined();
@@ -338,6 +338,7 @@ describe('summary screen', () => {
   it('shows the grader error when queued answers cannot be graded', async () => {
     const user = userEvent.setup();
     const { session, cards } = await newLesson();
+    await updateSettings(db, { demoMode: false });
     for (const c of cards) {
       await db.attempts.add(
         makeAttempt({ cardId: c.id, nodeId: c.nodeId, sessionId: session.id, verdict: 'pending', answer: c.reference }),
@@ -357,9 +358,24 @@ describe('summary screen', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
+  it('does not let the demo grader mark real answers', async () => {
+    const user = userEvent.setup();
+    const { session, cards } = await newLesson();
+    for (const c of cards) {
+      await db.attempts.add(makeAttempt({ cardId: c.id, nodeId: c.nodeId, sessionId: session.id, verdict: 'pending', answer: 'x' }));
+    }
+    await db.sessions.update(session.id, { finishedAt: Date.now() });
+    renderApp(`/summary/${session.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Grade now' }));
+    expect(await screen.findByText(/Demo mode is on/)).toBeInTheDocument();
+    expect(await db.attempts.where('verdict').equals('pending').count()).toBe(cards.length);
+  });
+
   it('offers to grade queued answers', async () => {
     const user = userEvent.setup();
     const { session, cards } = await newLesson();
+    await updateSettings(db, { demoMode: false });
+    setLlmClientOverride(createFakeLlm());
     for (const c of cards) {
       await db.attempts.add(
         makeAttempt({ cardId: c.id, nodeId: c.nodeId, sessionId: session.id, verdict: 'pending', answer: c.reference }),

@@ -11,9 +11,10 @@ describe('mapSdkError', () => {
     expect(mapSdkError(new Anthropic.PermissionDeniedError(403, {}, 'x', h)).kind).toBe('auth');
     expect(mapSdkError(new Anthropic.RateLimitError(429, {}, 'x', h)).kind).toBe('busy');
     expect(mapSdkError(new Anthropic.InternalServerError(529, {}, 'x', h)).kind).toBe('busy');
-    expect(mapSdkError(new Anthropic.InternalServerError(500, {}, 'x', h)).kind).toBe('other');
+    expect(mapSdkError(new Anthropic.InternalServerError(500, {}, 'x', h)).kind).toBe('busy');
     expect(mapSdkError(new Anthropic.APIConnectionError({ message: 'down' })).kind).toBe('offline');
-    expect(mapSdkError(new Anthropic.APIConnectionTimeoutError()).kind).toBe('offline');
+    // Slow is not offline: saying "check your connection" would be wrong.
+    expect(mapSdkError(new Anthropic.APIConnectionTimeoutError()).kind).toBe('busy');
     expect(mapSdkError(new Anthropic.BadRequestError(400, {}, 'x', h)).kind).toBe('other');
   });
   it('names the model when the API rejects the request (404 or 400)', () => {

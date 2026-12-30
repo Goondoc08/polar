@@ -174,6 +174,28 @@ describe('export / import', () => {
     expect((await db.settings.get('settings'))!.cycleLength).toBe(defaultSettings('2026-01-01').cycleLength);
   });
 
+  it('replaces settings the app could not run with, and keeps the good ones', async () => {
+    await populate();
+    const file = JSON.parse(JSON.stringify(await exportAll(db, 1)));
+    Object.assign(file.tables.settings[0], {
+      sessionLength: 0, cycleLength: '3', cycleTarget: null, cycleAnchor: 'soon', voice: 5, models: { generation: '', grading: 'g' }, detectiveName: 'Maigret',
+    });
+    const d = defaultSettings('2026-06-01');
+    const s = parseExport(file).tables.settings[0];
+    expect(s).toMatchObject({
+      sessionLength: d.sessionLength, cycleLength: d.cycleLength, cycleTarget: d.cycleTarget, voice: d.voice,
+      models: { generation: d.models.generation, grading: 'g' }, detectiveName: 'Maigret',
+    });
+    expect(s.cycleAnchor).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('one card with a broken schedule does not cost the whole file: it starts its schedule again', async () => {
+    await populate();
+    await db.cards.update('c1', { 'fsrs.stability': Number.NaN });
+    const file = parseExport(JSON.parse(JSON.stringify(await exportAll(db, 1))));
+    expect(file.tables.cards[0]).toMatchObject({ id: 'c1', prompt: 'Q?', fsrs: { reps: 0, last_review: null } });
+  });
+
   it('names the file by local date', () => {
     expect(exportFileName(new Date(2026, 10, 5, 9).getTime())).toBe('polar-export-2026-11-05.json');
   });

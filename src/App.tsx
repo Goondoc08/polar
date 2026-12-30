@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { backup } from './backup';
 import { db } from './db/db';
 import { ensureSeeded } from './db/seed';
 import { skillMapSeed } from './seed';
@@ -88,6 +89,13 @@ export function App() {
   useEffect(() => {
     seed();
   }, [seed]);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    // Ask the browser not to clear this data when the phone runs low on space.
+    navigator.storage?.persist?.().catch(() => {});
+    return backup.start();
+  }, [status]);
 
   return (
     <div className="app">

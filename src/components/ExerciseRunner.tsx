@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { needsSettings } from '../api/types';
 import { speakFrench, stopSpeaking } from '../audio/speak';
-import { useFrenchVoice } from '../hooks/useFrenchVoice';
+import { useFrenchVoiceStatus, type VoiceStatus } from '../hooks/useFrenchVoice';
 import { DICTATION_SLOW_RATE } from '../domain/constants';
 import { SHAPE_LABEL } from '../domain/format';
 import type { Attempt, Card } from '../domain/types';
@@ -16,7 +16,8 @@ export interface ExerciseRunnerProps {
   attempts: Attempt[];
   voice: string;
   onSubmit: (card: Card, answer: string) => Promise<Attempt>;
-  onDone: () => void;
+  /** If this fails, Finish can be tapped again. */
+  onDone: () => void | Promise<void>;
   /** Checked after each answer; true ends the run early. May be async. */
   shouldStopEarly?: (attemptsSoFar: Attempt[]) => boolean | Promise<boolean>;
   /** Rendered at the top, left of the progress bar (the close button). */
@@ -75,18 +76,19 @@ function PlayIcon({ size }: { size: number }) {
 function PromptBody({
   card,
   voice,
-  hasVoice,
+  voiceStatus,
   onOpenPassage,
 }: {
   card: Card;
   voice: string;
-  hasVoice: boolean;
+  voiceStatus: VoiceStatus;
   onOpenPassage: () => void;
 }) {
   switch (card.shape) {
     case 'dictation': {
       // The sentence stays hidden until grading, unless there is no voice to hear it with.
-      const canSpeak = hasVoice;
+      // While the voices are still loading it stays hidden too.
+      const canSpeak = voiceStatus === 'yes';
       return (
         <div className="xr__prompt-body">
           <p className="label xr__shape">{SHAPE_LABEL.dictation}</p>
@@ -112,6 +114,10 @@ function PromptBody({
               </div>
               <p className="xr__prompt-text">{card.prompt}</p>
             </>
+          ) : voiceStatus === 'waiting' ? (
+            <p className="small muted" role="status">
+              Loading the French voice…
+            </p>
           ) : (
             <>
               <p className="small muted">No French voice on this device. Read it, then type it from memory.</p>
@@ -169,7 +175,8 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const [advancing, setAdvancing] = useState(false);
   const [passageOpen, setPassageOpen] = useState(false);
 
-  const hasVoice = useFrenchVoice();
+  const voiceStatus = useFrenchVoiceStatus();
+  const hasVoice = voiceStatus === 'yes';
   const textRef = useRef<HTMLTextAreaElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
   const caretRef = useRef<number | null>(null);
@@ -181,7 +188,12 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
   const finish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    onDone();
+    Promise.resolve()
+      .then(onDone)
+      .catch(() => {
+        finishedRef.current = false;
+        setAdvancing(false);
+      });
   }, [onDone]);
 
   // Everything was already answered (resumed after the last answer): hand straight back.
@@ -194,19 +206,24 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
     if (card && phase === 'answering') textRef.current?.focus();
   }, [card, phase]);
 
-  // A dictation card plays once as it appears (the learner's tap on Next or Start allows it),
-  // and any speech stops when the card changes or the runner closes.
+  // A dictation card plays once as it appears (the learner's tap on Next or Start allows it), or as
+  // soon as the voice has loaded; any speech stops when the card changes or the runner closes.
   const cardId = card?.id;
   const cardShape = card?.shape;
   const cardReference = card?.reference;
+  const playedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!cardId) return;
-    if (cardShape === 'dictation' && hasVoice && cardReference) {
+    if (!cardId || playedFor.current === cardId) return;
+    if (cardShape === 'dictation' && hasVoice && cardReference && phase === 'answering') {
+      playedFor.current = cardId;
       void speakFrench(cardReference, { voice });
     }
-    return () => stopSpeaking();
-    // The voice is read when the card appears; changing it mid-card must not replay.
+    // Once per card: neither the chosen voice nor the phase may replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId, hasVoice]);
+  useEffect(() => {
+    if (!cardId) return;
+    return () => stopSpeaking();
   }, [cardId]);
 
   // Feedback up: focus Next, and read the corrected French aloud once. Dictation already played
@@ -315,7 +332,7 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
       </div>
 
       <section className="paper xr__prompt" aria-label="Prompt" key={card.id}>
-        <PromptBody card={card} voice={voice} hasVoice={hasVoice} onOpenPassage={() => setPassageOpen(true)} />
+        <PromptBody card={card} voice={voice} voiceStatus={voiceStatus} onOpenPassage={() => setPassageOpen(true)} />
       </section>
 
       {/* One grid cell holds both the answer and the feedback, stacked. Only visibility changes
@@ -416,6 +433,10 @@ export function ExerciseRunner({ cards, attempts, voice, onSubmit, onDone, shoul
         type="button"
         className="btn btn--primary btn--big btn--block xr__action"
         disabled={actionDisabled}
+        // Keep the keyboard as it is while checking: closing it would move the button under the finger.
+        onMouseDown={(e) => {
+          if (phase === 'answering') e.preventDefault();
+        }}
         onClick={() => void (phase === 'feedback' ? next() : submit())}
       >
         {actionLabel}

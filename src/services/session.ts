@@ -28,7 +28,7 @@ import type {
 } from '../domain/types';
 import { itemCatalog } from '../seed';
 import { addReward, addRewards, settleSession, type NewReward } from './rewards';
-import { loadSnapshot } from './snapshot';
+import { cardsAwaitingGrade, loadSnapshot } from './snapshot';
 
 const ALL_TABLES = (db: PolarDb) => [
   db.nodes,
@@ -196,17 +196,29 @@ async function findUnfinishedLesson(db: PolarDb): Promise<Session | null> {
   return open.sort((a, b) => b.startedAt - a.startedAt)[0] ?? null;
 }
 
-export async function startLessonSession(
-  db: PolarDb,
-  llm: LlmClient,
-  opts: {
-    now: number;
-    preferredNodeId?: string | null;
-    focusTag?: ErrorTag | null;
-    /** False on a device with no speech synthesis: no new dictation is planned. Default true. */
-    speechAvailable?: boolean;
-  },
-): Promise<Session> {
+interface LessonOptions {
+  now: number;
+  preferredNodeId?: string | null;
+  focusTag?: ErrorTag | null;
+  /** False on a device with no speech synthesis: no new dictation is planned. Default true. */
+  speechAvailable?: boolean;
+}
+
+const starting = new WeakMap<PolarDb, Promise<Session>>();
+
+/**
+ * Opens a lesson, or returns the one already open. Writing one takes a while, so a second request
+ * made meanwhile (Start tapped again after a look at the map) joins the first instead of paying twice.
+ */
+export function startLessonSession(db: PolarDb, llm: LlmClient, opts: LessonOptions): Promise<Session> {
+  const underway = starting.get(db);
+  if (underway) return underway;
+  const started = createLessonSession(db, llm, opts).finally(() => starting.delete(db));
+  starting.set(db, started);
+  return started;
+}
+
+async function createLessonSession(db: PolarDb, llm: LlmClient, opts: LessonOptions): Promise<Session> {
   const existing = await findUnfinishedLesson(db);
   if (existing) return existing;
 
@@ -215,9 +227,13 @@ export async function startLessonSession(
   const snap = await loadSnapshot(db, now);
   const sessionLength = snap.settings.sessionLength;
   const speechAvailable = opts.speechAvailable ?? true;
+  // A card whose last answer still waits to be graded has already been practised: asking it again
+  // would review it twice.
+  const waiting = cardsAwaitingGrade(snap.attempts);
+  const askable = snap.cards.filter((c) => !waiting.has(c.id));
   const pick = pickSession({
     views: snap.views,
-    cards: snap.cards,
+    cards: askable,
     sessionLength,
     now,
     preferredNodeId: opts.preferredNodeId,
@@ -226,7 +242,7 @@ export async function startLessonSession(
   });
   const node = pick.nodeId ? snap.nodes.find((n) => n.id === pick.nodeId) ?? null : null;
 
-  const dueCards = snap.cards
+  const dueCards = askable
     .filter((c) => c.fsrs.reps > 0 && c.fsrs.due <= now)
     .sort((a, b) => a.fsrs.due - b.fsrs.due);
 
@@ -340,6 +356,12 @@ export const SAVE_STALL_MS = 8000;
 export const SAVE_STALLED_MESSAGE =
   "Couldn't save your answer. Polar may be open in another tab: close the other one and try again.";
 
+/**
+ * Answers this tab is checking right now. The queue leaves them alone: grading one twice costs a
+ * second call and lets the slower result land on top of the first.
+ */
+const beingChecked = new Set<string>();
+
 export async function submitAnswer(
   db: PolarDb,
   llm: LlmClient,
@@ -354,16 +376,28 @@ export async function submitAnswer(
   // Another Polar tab left in the background can hold the database and stall this write for
   // good. Say so instead of sitting on "Checking…".
   let stall: ReturnType<typeof setTimeout> | undefined;
+  let gaveUp = false;
   const stalled = new Promise<never>((_, reject) => {
-    stall = setTimeout(() => reject(new Error(SAVE_STALLED_MESSAGE)), SAVE_STALL_MS);
+    stall = setTimeout(() => {
+      gaveUp = true;
+      reject(new Error(SAVE_STALLED_MESSAGE));
+    }, SAVE_STALL_MS);
   });
   const save = db.transaction('rw', db.attempts, async () => {
+    // The learner has been told this one was not saved and may be typing another.
+    if (gaveUp) throw new Error(SAVE_STALLED_MESSAGE);
     const dup = await db.attempts
       .where('sessionId')
       .equals(sessionId)
       .filter((a) => a.cardId === cardId)
       .first();
-    if (dup) return { row: dup, fresh: false };
+    if (dup && (dup.verdict !== 'pending' || beingChecked.has(dup.id))) return { row: dup, check: false };
+    if (dup) {
+      // Saved earlier but never checked (the save was slow): the newest answer is the one that counts.
+      const again: Attempt = { ...dup, answer, explanation: '', createdAt: now };
+      await db.attempts.put(again);
+      return { row: again, check: true };
+    }
     const row: Attempt = {
       id: crypto.randomUUID(),
       cardId,
@@ -379,28 +413,60 @@ export async function submitAnswer(
       createdAt: now,
     };
     await db.attempts.add(row);
-    return { row, fresh: true };
+    beingChecked.add(row.id);
+    return { row, check: true };
   });
-  save.catch(() => {});
+  save.then(
+    ({ row, check }) => {
+      if (gaveUp && check) beingChecked.delete(row.id);
+    },
+    () => {},
+  );
   const attempt = await Promise.race([save, stalled]).finally(() => clearTimeout(stall));
-  if (!attempt.fresh) return attempt.row;
+  if (!attempt.check) return attempt.row;
 
+  beingChecked.add(attempt.row.id);
   try {
     const grade = await gradeCard(db, llm, card, answer);
-    return await applyGrade(db, attempt.row.id, grade, now);
+    const graded = await applyGrade(db, attempt.row.id, grade, now, answer);
+    // Left and finished while this was still being checked: the session was settled without it.
+    const after = await db.sessions.get(sessionId);
+    if (after && after.finishedAt !== null) await settleSession(db, sessionId, now);
+    return graded;
   } catch (e) {
-    if (e instanceof LlmError && isQueueable(e)) {
-      // Queued. A busy queue is marked in `explanation` (empty on a pending row otherwise)
-      // so the feedback can say why; grading overwrites it.
-      if (e.kind !== 'busy') return attempt.row;
-      const queued: Attempt = { ...attempt.row, explanation: 'busy' };
+    const kept = await keepOrDrop(db, attempt.row, e);
+    if (kept) return kept;
+    throw e;
+  } finally {
+    beingChecked.delete(attempt.row.id);
+  }
+}
+
+/**
+ * After a failed check. Returns the row when the answer is kept (queued, or graded meanwhile by
+ * another tab), null when it was dropped so the learner can fix the problem and answer again.
+ * Reads the row afresh: it may have changed during the call, and a grade must never be overwritten.
+ */
+async function keepOrDrop(db: PolarDb, row: Attempt, e: unknown): Promise<Attempt | null> {
+  const queue = e instanceof LlmError && isQueueable(e);
+  return db.transaction('rw', db.attempts, db.sessions, async () => {
+    const current = await db.attempts.get(row.id);
+    if (!current) return null;
+    if (current.verdict !== 'pending') return current;
+    if (queue) {
+      // A busy queue is marked in `explanation` (empty on a pending row otherwise) so the
+      // feedback can say why; grading overwrites it.
+      if (e.kind !== 'busy') return current;
+      const queued: Attempt = { ...current, explanation: 'busy' };
       await db.attempts.put(queued);
       return queued;
     }
-    // Not a connectivity problem: drop the placeholder so the learner can fix it and retry.
-    await db.attempts.delete(attempt.row.id);
-    throw e;
-  }
+    // The learner has left this session behind, so nobody can answer again: keep the answer queued.
+    const session = await db.sessions.get(row.sessionId);
+    if (!session || session.finishedAt !== null) return current;
+    await db.attempts.delete(row.id);
+    return null;
+  });
 }
 
 export const ANSWER_REASON: Record<'correct' | 'minor' | 'wrong', RewardReason> = {
@@ -414,11 +480,14 @@ export async function applyGrade(
   attemptId: string,
   grade: GradeResult,
   now: number,
+  /** The text that was graded. If the row holds another answer by now, the grade is not for it. */
+  gradedAnswer?: string,
 ): Promise<Attempt> {
   return db.transaction('rw', [db.attempts, db.cards, db.rewards], async () => {
     const attempt = await db.attempts.get(attemptId);
     if (!attempt) throw new Error('Attempt not found.');
     if (attempt.verdict !== 'pending') return attempt;
+    if (gradedAnswer !== undefined && attempt.answer !== gradedAnswer) return attempt;
 
     const updated: Attempt = {
       ...attempt,
@@ -433,7 +502,8 @@ export async function applyGrade(
     if (attempt.cardId) {
       const card = await db.cards.get(attempt.cardId);
       if (card) {
-        const fsrs = reviewCard(card.fsrs, grade.verdict, now);
+        // Scheduled from when it was answered: an answer can wait hours or days for its grade.
+        const fsrs = reviewCard(card.fsrs, grade.verdict, attempt.createdAt);
         await db.cards.put({ ...card, fsrs, due: fsrs.due });
       }
     }
@@ -453,37 +523,46 @@ export async function applyGrade(
   });
 }
 
+/** The demo's canned grader must never mark real answers. */
+export const DEMO_GRADE_MESSAGE = 'Demo mode is on. Turn it off in Settings to have these answers graded.';
+
+/** Grades queued answers, oldest first. Callers check demo mode: only real answers ever queue. */
 export async function gradePending(
   db: PolarDb,
   llm: LlmClient,
   now: number,
   catalog: CatalogItem[] = itemCatalog.items,
+  opts: { skip?: ReadonlySet<string>; onError?: (attemptId: string, error: LlmError) => void } = {},
 ): Promise<{ graded: number; remaining: number; error: LlmError | null }> {
   const pending = (await db.attempts.where('verdict').equals('pending').toArray()).sort(
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
   );
   let graded = 0;
   let error: LlmError | null = null;
-  const affected = new Set<string>();
   for (const attempt of pending) {
-    if (!attempt.cardId) continue;
-    const card = await db.cards.get(attempt.cardId);
-    if (!card) continue;
+    if (!attempt.cardId || opts.skip?.has(attempt.id) || beingChecked.has(attempt.id)) continue;
+    beingChecked.add(attempt.id);
     try {
+      // Another run may have graded it since the list was read.
+      if ((await db.attempts.get(attempt.id))?.verdict !== 'pending') continue;
+      const card = await db.cards.get(attempt.cardId);
+      if (!card) continue;
       const grade = await gradeCard(db, llm, card, attempt.answer);
-      await applyGrade(db, attempt.id, grade, now);
+      const row = await applyGrade(db, attempt.id, grade, now, attempt.answer);
+      if (row.verdict === 'pending') continue;
       graded++;
-      affected.add(attempt.sessionId);
+      // Settled one at a time: Android can stop the app part-way through the queue.
+      const s = await db.sessions.get(attempt.sessionId);
+      if (s && s.finishedAt !== null) await settleSession(db, attempt.sessionId, now, catalog);
     } catch (e) {
-      if (!(e instanceof LlmError)) throw e;
-      error = e;
-      if (e.kind === 'offline' || e.kind === 'no_key' || e.kind === 'auth') break;
-      // busy / bad_output / refused / other: leave this one queued, try the rest.
+      // Whatever went wrong, this answer stays queued and the rest still get their turn, unless
+      // the reason holds for all of them.
+      error = e instanceof LlmError ? e : new LlmError('other', 'Something went wrong while grading. Try again.');
+      opts.onError?.(attempt.id, error);
+      if (error.kind === 'offline' || error.kind === 'no_key' || error.kind === 'auth') break;
+    } finally {
+      beingChecked.delete(attempt.id);
     }
-  }
-  for (const sessionId of affected) {
-    const s = await db.sessions.get(sessionId);
-    if (s && s.finishedAt !== null) await settleSession(db, sessionId, now, catalog);
   }
   const remaining = await db.attempts.where('verdict').equals('pending').count();
   return { graded, remaining, error };
@@ -527,16 +606,11 @@ export async function finishSession(
   });
 }
 
+/** Drops the session but keeps every answer given in it, graded or still waiting to be graded. */
 export async function abandonSession(db: PolarDb, sessionId: string): Promise<void> {
-  await db.transaction('rw', db.sessions, db.attempts, async () => {
+  await db.transaction('rw', db.sessions, async () => {
     const session = await db.sessions.get(sessionId);
     if (!session || session.finishedAt !== null) return;
-    const pending = await db.attempts
-      .where('sessionId')
-      .equals(sessionId)
-      .filter((a) => a.verdict === 'pending')
-      .primaryKeys();
-    await db.attempts.bulkDelete(pending);
     await db.sessions.delete(sessionId);
   });
 }

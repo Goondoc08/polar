@@ -47,7 +47,9 @@ export function newFsrsState(now: number): FsrsState {
   };
 }
 
-export function reviewCard(state: FsrsState, verdict: Verdict, now: number): FsrsState {
+export function reviewCard(state: FsrsState, verdict: Verdict, at: number): FsrsState {
+  // A phone's clock can be set back; the scheduler throws on a review dated before the last one.
+  const now = Math.max(at, state.last_review ?? at);
   const { card } = scheduler.next(toCard(state), new Date(now), RATING[verdict]);
   const elapsed =
     state.last_review == null ? 0 : Math.max(0, Math.floor((now - state.last_review) / DAY_MS));
