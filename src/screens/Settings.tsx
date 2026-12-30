@@ -3,11 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { db } from '../db/db';
 import { ensureSeeded, updateSettings } from '../db/seed';
 import { skillMapSeed } from '../seed';
-import { downloadExport, importAll, parseExport, readImportFile } from '../db/exportImport';
+import { downloadExport, importAll, parseExport, readImportFile, type ExportFile } from '../db/exportImport';
 import { DEFAULT_MODELS } from '../domain/constants';
 import type { Settings } from '../domain/types';
 import { listFrenchVoices, onVoicesChanged, speakFrench } from '../audio/speak';
+import { BackupSection } from '../components/BackupSection';
 import { ErrorState, Loading } from '../components/States';
+import { backupSecrets } from '../db/backup';
+import { countProgress, countText, type ProgressCounts } from '../db/progress';
 
 function clampInt(raw: string, min: number, max: number): number | null {
   const n = Number.parseInt(raw, 10);
@@ -63,9 +66,18 @@ function NumberField({
   );
 }
 
-type Confirm = { kind: 'redo' } | { kind: 'import'; data: unknown; fileName: string } | null;
+type Confirm = { kind: 'redo' } | { kind: 'import'; data: ExportFile; fileName: string; here: ProgressCounts } | null;
 
-function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () => void }) {
+function SettingsForm({
+  initial,
+  flash,
+  onReload,
+}: {
+  initial: Settings;
+  /** Said once after a reload: the message of the import or restore that caused it. */
+  flash: string;
+  onReload: (message: string) => void;
+}) {
   const navigate = useNavigate();
   const save = (patch: Partial<Omit<Settings, 'id'>>) => {
     void updateSettings(db, patch);
@@ -88,7 +100,7 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
   const [voice, setVoice] = useState(initial.voice);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listFrenchVoices());
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(flash ? { ok: true, text: flash } : null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => onVoicesChanged(() => setVoices(listFrenchVoices())), []);
@@ -97,9 +109,8 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
     if (!file) return;
     setNotice(null);
     try {
-      const data = await readImportFile(file);
-      parseExport(data);
-      setConfirm({ kind: 'import', data, fileName: file.name });
+      const data = parseExport(await readImportFile(file));
+      setConfirm({ kind: 'import', data, fileName: file.name, here: await countProgress(db) });
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'Could not read that file.' });
     }
@@ -111,8 +122,7 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
     try {
       await importAll(db, data);
       await ensureSeeded(db, skillMapSeed, Date.now());
-      setNotice({ ok: true, text: 'Import finished. Your data has been replaced.' });
-      onReload();
+      onReload('Import finished. Your data has been replaced.');
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'The import failed.' });
     }
@@ -121,7 +131,7 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
   async function doExport(purpose: 'export' | 'review') {
     setNotice(null);
     try {
-      const fileName = await downloadExport(db, purpose);
+      const fileName = await downloadExport(db, purpose, backupSecrets());
       setNotice({ ok: true, text: `Check your downloads for ${fileName}. Your API key is not in it.` });
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : 'The export failed.' });
@@ -342,10 +352,12 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
         </button>
       </section>
 
+      <BackupSection onRestored={() => onReload('Restored. The data on this device has been replaced.')} />
+
       <section className="stack">
         <h2>Your data</h2>
         <div className="rule" />
-        <p className="small muted">Everything lives on this device. Export a copy now and then.</p>
+        <p className="small muted">Everything lives on this device. Set up Backup above, or export a copy now and then.</p>
         <button type="button" className="btn btn--block" onClick={() => void doExport('export')}>
           Export data
         </button>
@@ -376,6 +388,11 @@ function SettingsForm({ initial, onReload }: { initial: Settings; onReload: () =
               Import replaces ALL data on this device with the contents of {confirm.fileName}. Your API key stays as it is.
               This cannot be undone.
             </p>
+            <p>
+              In the file{confirm.data.exportedAt ? ` (${new Date(confirm.data.exportedAt).toLocaleDateString()})` : ''}:{' '}
+              {countText(confirm.data.tables)}.
+            </p>
+            <p>On this device: {countText(confirm.here)}.</p>
             <div className="row">
               <button type="button" className="btn btn--primary" onClick={() => void doImport(confirm.data)}>
                 Replace everything
@@ -419,6 +436,7 @@ export default function SettingsScreen() {
   // (taken again after an import) rather than following every save.
   const [frozen, setFrozen] = useState<Settings | null>(null);
   const [epoch, setEpoch] = useState(0);
+  const [flash, setFlash] = useState('');
   const [failed, setFailed] = useState('');
 
   useEffect(() => {
@@ -440,7 +458,9 @@ export default function SettingsScreen() {
     <SettingsForm
       key={epoch}
       initial={frozen}
-      onReload={() => {
+      flash={flash}
+      onReload={(message) => {
+        setFlash(message);
         void db.settings.get('settings').then((s) => {
           if (s) setFrozen(s);
           setEpoch((e) => e + 1);

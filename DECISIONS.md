@@ -89,3 +89,11 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **The interview is set in present-day France;** only the app's look is 1940s. The partner speaks modern everyday French for a traveller (euros, cards and phones exist).
 - **Reward moments show once:** rank-up, case-closed and parcel moments appear only within two minutes of the session finishing (`SUMMARY_MOMENT_WINDOW_MS`), and never hide the summary: the parcel moment's button is Continue, and the summary itself links to the parcel.
 - **Known soft spot:** an interview pays normal rewards even for very short turns.
+
+## Review of 2026-12-30: backup
+
+- **Automatic backup goes to backup-receiver** as app `polar`, following the halfedge-app-stack rules. The client in `src/db/backup.ts` is ported from NAM Fit's, because the original Dexie client's repo was not at hand.
+- **The settings table is backed up without the API key**, rather than left out: the cycle length and anchor date in it decide the streak.
+- **The quiet spell is two minutes, not 30 seconds, and unchanged data is not re-sent.** The server keeps the newest 30 files; one file per answer would push a good one out within a week.
+- **Restore goes through the same checks as an import** and runs in one transaction, so a damaged backup changes nothing.
+- **Polar asks the browser to keep its storage** (`navigator.storage.persist`) at launch, and Settings says so when the browser has not agreed.

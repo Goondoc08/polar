@@ -2,7 +2,7 @@
 
 A phone-first French trainer that replaces tap-the-word drills with typed production: you write French, a model grades it, and missed items come back on a spaced schedule. It is themed as a private detective's dossier in ink black, paper cream and absinthe green.
 
-Polar is a React PWA. All progress lives in the browser's IndexedDB on the device; nothing is sent anywhere except the lesson and grading calls to the Anthropic API, made directly from the browser with your own key.
+Polar is a React PWA. All progress lives in the browser's IndexedDB on the device. Nothing is sent anywhere except the lesson and grading calls to the Anthropic API, made directly from the browser with your own key, and, once you set it up, backups to your own backup server.
 
 The build spec is `French trainer build spec.md`. Choices made where the spec was silent are in `DECISIONS.md`.
 
@@ -61,7 +61,20 @@ Nothing has been deployed anywhere by this build. If you host it publicly, the a
 ### After installing
 
 - For play buttons and dictation the phone needs a French text-to-speech voice: Android Settings, Text-to-speech output, install French. Without one, Polar hides the play buttons and leaves dictation out of sessions.
-- Use **Settings, Export** now and then. Clearing site data for the origin wipes everything, and for browser-installed PWAs that share an origin it wipes all of them.
+- Set up automatic backup (below), or use **Settings, Export** now and then. Clearing site data for the origin wipes everything, and for browser-installed PWAs that share an origin it wipes all of them.
+
+## Automatic backup
+
+Polar can back itself up to the backup-receiver on the NAS. The phone needs Tailscale on.
+
+1. On the NAS: `docker exec -it backup-receiver node dist/cli/token.js add polar`. It shows a token.
+2. In Polar: **Settings, Backup**, paste the token, tap **Connect**. If Chrome asks to use the local network, allow it.
+
+From then on a changed database is sent about two minutes after you stop, when you leave the app, and at least daily while you use it. **Settings, Backup** shows when it last worked. If the server can't be reached, Polar keeps trying by itself.
+
+To move to a new phone: on the welcome screen tap **Restore a backup**, connect with the token, tap **Restore from backup**, then type your API key again. A backup never holds the API key or the backup token. A phone that has never backed up does not replace a backup that is already on the server unless you tap **Back up now**.
+
+Restoring has been tested with an automated test against a stand-in server, not yet with the real one. Try it once in a spare browser profile.
 
 ## What is in it
 

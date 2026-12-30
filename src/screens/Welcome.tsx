@@ -112,6 +112,9 @@ function WelcomeForm({ initial }: { initial: Settings }) {
         <button type="button" className="btn btn--quiet btn--block" disabled={busy} onClick={skip}>
           Skip — start from the beginning
         </button>
+        <button type="button" className="btn btn--quiet btn--block" disabled={busy} onClick={() => navigate('/settings')}>
+          Restore a backup
+        </button>
       </div>
     </main>
   );
