@@ -80,8 +80,28 @@ function SettingsForm({
 }) {
   const navigate = useNavigate();
   const save = (patch: Partial<Omit<Settings, 'id'>>) => {
-    void updateSettings(db, patch);
+    updateSettings(db, patch).then(
+      () => setUnsaved(false),
+      () => setUnsaved(true),
+    );
   };
+  const [unsaved, setUnsaved] = useState(false);
+
+  // A key is saved as it is pasted or typed, but clearing the field or typing something else never
+  // replaces a saved one: it cannot be read back from anywhere.
+  const [savedKey, setSavedKey] = useState(initial.apiKey);
+  function changeKey(raw: string) {
+    setApiKey(raw);
+    const key = raw.trim();
+    if (!key.startsWith('sk-')) return;
+    setSavedKey(key);
+    save({ apiKey: key });
+  }
+  function removeKey() {
+    setApiKey('');
+    setSavedKey('');
+    save({ apiKey: '' });
+  }
 
   const saveModels = (generation: string, grading: string) =>
     save({
@@ -153,6 +173,12 @@ function SettingsForm({
         <h1>Settings</h1>
       </header>
 
+      {unsaved ? (
+        <p role="alert" className="card settings__unsaved">
+          That change was not saved. Close any other Polar tab, then change it again.
+        </p>
+      ) : null}
+
       <section className="stack">
         <h2>Detective</h2>
         <div className="rule" />
@@ -189,17 +215,26 @@ function SettingsForm({
               type={showKey ? 'text' : 'password'}
               autoComplete="off"
               value={apiKey}
-              onChange={(e) => {
-                setApiKey(e.target.value);
-                save({ apiKey: e.target.value.trim() });
-              }}
+              aria-describedby="set-key-note"
+              onChange={(e) => changeKey(e.target.value)}
               onBlur={() => setApiKey((k) => k.trim())}
             />
             <button type="button" className="btn" aria-pressed={showKey} onClick={() => setShowKey((s) => !s)}>
               {showKey ? 'Hide' : 'Show'}
             </button>
           </div>
-          <p className="small muted">Stored only on this device.</p>
+          <p id="set-key-note" className="small muted" aria-live="polite">
+            {apiKey.trim() !== '' && !apiKey.trim().startsWith('sk-')
+              ? `That does not look like an Anthropic key (they start with sk-)${savedKey ? '. Your saved key is kept' : ''}.`
+              : apiKey.trim() === '' && savedKey
+                ? 'Your saved key is kept. Paste a new one to replace it.'
+                : 'Stored only on this device.'}
+          </p>
+          {savedKey ? (
+            <button type="button" className="btn btn--quiet" onClick={removeKey}>
+              Remove key
+            </button>
+          ) : null}
         </div>
 
         <label className="toggle">

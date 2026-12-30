@@ -1,4 +1,5 @@
 import { defaultSettings } from '../domain/constants';
+import { newFsrsState } from '../domain/fsrs';
 import { GEAR_SLOTS } from '../domain/types';
 import type { Attempt, Card, InventoryRow, Reward, Session, Settings, SkillNode } from '../domain/types';
 import { SCHEMA_VERSION, TABLE_NAMES, type PolarDb } from './db';
@@ -77,12 +78,51 @@ function fields(spec: Record<string, (v: unknown) => boolean>): Check {
 
 const ROW_CHECKS: Partial<Record<(typeof TABLE_NAMES)[number], Check>> = {
   nodes: fields({ type: isStr, title: isStr }),
-  cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: isNum }),
+  cards: fields({ nodeId: isStr, shape: isStr, prompt: isStr, reference: isStr, fsrs: isObj, due: (v) => v === null || isNum(v) }),
   sessions: fields({ kind: isStr, startedAt: isNum, cardIds: Array.isArray, note: (v) => v === undefined || isStr(v) }),
   attempts: fields({ nodeId: isStr, sessionId: isStr, verdict: isStr, errorTags: Array.isArray }),
   rewards: fields({ currency: isStr, amount: isNum }),
   inventory: fields({ itemId: isStr, equippedSlot: (v) => v === null || (GEAR_SLOTS as readonly unknown[]).includes(v) }),
 };
+
+/** A setting the app could not run with falls back to its default. */
+function checkedSettings(given: Row): Settings {
+  const defaults = defaultSettings(localDateString(Date.now()));
+  const text = (v: unknown, or: string) => (isStr(v) ? (v as string) : or);
+  const int = (v: unknown, min: number, max: number, or: number) =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : or;
+  const models = isObj(given.models) ? (given.models as Row) : {};
+  const anchor = text(given.cycleAnchor, '');
+  return {
+    ...defaults,
+    ...(given as Partial<Settings>),
+    id: 'settings',
+    models: {
+      generation: text(models.generation, '').trim() || defaults.models.generation,
+      grading: text(models.grading, '').trim() || defaults.models.grading,
+    },
+    demoMode: given.demoMode === true,
+    sessionLength: int(given.sessionLength, 3, 12, defaults.sessionLength),
+    cycleLength: int(given.cycleLength, 2, 14, defaults.cycleLength),
+    cycleTarget: int(given.cycleTarget, 1, 20, defaults.cycleTarget),
+    cycleAnchor: /^\d{4}-\d{2}-\d{2}$/.test(anchor) && !Number.isNaN(Date.parse(anchor)) ? anchor : defaults.cycleAnchor,
+    voice: text(given.voice, defaults.voice),
+    detectiveName: text(given.detectiveName, defaults.detectiveName),
+    placementDone: typeof given.placementDone === 'boolean' ? given.placementDone : defaults.placementDone,
+  };
+}
+
+/** A card whose schedule cannot be read would block grading; it keeps its text and starts its schedule again. */
+function checkedCard(card: Card): Card {
+  const f = card.fsrs;
+  const ok =
+    [f.due, f.stability, f.difficulty, f.reps, f.lapses, f.state].every(isNum) &&
+    (f.last_review == null || isNum(f.last_review)) &&
+    isNum(card.due);
+  if (ok) return card;
+  const fsrs = newFsrsState(isNum(card.due) ? card.due : Date.now());
+  return { ...card, fsrs, due: fsrs.due };
+}
 
 export function parseExport(data: unknown): ExportFile {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
@@ -119,20 +159,13 @@ export function parseExport(data: unknown): ExportFile {
   if (settingsRows.length !== 1 || settingsRows[0].id !== 'settings') {
     throw new Error('The settings in this export file are not valid (expected exactly one settings row).');
   }
-  const defaults = defaultSettings(localDateString(Date.now()));
-  const given = settingsRows[0] as Partial<Settings>;
   // A key in the file (older exports hold one) is never used: see importAll.
-  const { apiKey: _ignored, ...settings } = {
-    ...defaults,
-    ...given,
-    models: { ...defaults.models, ...(isObj(given.models) ? given.models : {}) },
-    id: 'settings' as const,
-  };
+  const { apiKey: _ignored, ...settings } = checkedSettings(settingsRows[0]);
   return {
     app: 'polar',
     schemaVersion: f.schemaVersion,
     exportedAt: typeof f.exportedAt === 'string' ? f.exportedAt : '',
-    tables: { ...(t as unknown as ExportFile['tables']), settings: [settings] },
+    tables: { ...(t as unknown as ExportFile['tables']), cards: (t.cards as Card[]).map(checkedCard), settings: [settings] },
   };
 }
 
