@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gradeDictation, levenshtein, normaliseAnswer, stripAccents } from './textMatch';
+import { gradeDictation, levenshtein, numberInWords, normaliseAnswer, stripAccents } from './textMatch';
 
 describe('textMatch', () => {
   it('normalises case, spacing, apostrophes and final punctuation', () => {
@@ -35,6 +35,24 @@ describe('gradeDictation', () => {
     ['curly apostrophe', 'Où est la gare, s’il vous plaît', "Où est la gare, s'il vous plaît ?", 'correct'],
     ['one letter off', 'Il a fait', 'Il a faim.', 'minor'],
     ['a missing word', 'Bonjour madame allez vous', 'Bonjour, madame, comment allez-vous ?', 'wrong'],
+    // Numbers and times are heard, not seen: digits are as good as words.
+    ['a time in digits', 'Le musée ferme à 18h30', 'Le musée ferme à dix-huit heures trente.', 'correct'],
+    ['a time with a colon', 'Le musée ferme à 9:00', 'Le musée ferme à neuf heures.', 'correct'],
+    ['one hour', 'Le train part à 1h', 'Le train part à une heure.', 'correct'],
+    ['a number and the euro sign', 'Ça coûte 80 €', 'Ça coûte quatre-vingts euros.', 'correct'],
+    ['one, feminine', 'Je voudrais 1 baguette', 'Je voudrais une baguette.', 'correct'],
+    ['the wrong number', 'Il est 6 heures', 'Il est dix heures.', 'wrong'],
+    // Both spellings are correct French.
+    ['1990 spelling', "Il connait l'ile, s'il vous plait", "Il connaît l'île, s'il vous plaît.", 'correct'],
+    ['clef and clé', 'Où est la clef', 'Où est la clé ?', 'correct'],
+    ['weekend', 'Bon weekend', 'Bon week-end !', 'correct'],
+    ['a circumflex that matters', 'Je suis sur', 'Je suis sûr.', 'minor'],
+    // A short word that changes is another word, not a slip.
+    ['six for dix', 'Il est six heures', 'Il est dix heures.', 'wrong'],
+    ['la for le', 'Je prends la livre', 'Je prends le livre.', 'wrong'],
+    ['a dropped short word', 'Je viens la gare', 'Je viens de la gare.', 'wrong'],
+    ['a space missing', "aujourd hui il fait beau", "Aujourd'hui, il fait beau.", 'minor'],
+    ['two letters off in one long word', 'Je prends mes medicamants', 'Je prends mes médicaments.', 'minor'],
     ['unrelated', 'Il fait beau', 'Je suis fatigué ce soir.', 'wrong'],
   ];
   for (const [name, answer, reference, verdict] of cases) {
@@ -63,4 +81,22 @@ describe('gradeDictation', () => {
       'You wrote "il" where the sentence has "je".',
     );
   });
+
+  it('explains an accent that should not be there', () => {
+    expect(gradeDictation('Il à faim', 'Il a faim.').explanation).toBe('The word "a" has no accent here.');
+    expect(gradeDictation('Le pére', 'Le père.').explanation).toBe('The accent is different: it is "père".');
+  });
+
+  it('names the missing word, not an accent that came before it', () => {
+    expect(gradeDictation('Un cafe et croissant', 'Un café et un croissant.').explanation).toBe('You left out "un".');
+  });
+});
+
+it('writes numbers in words', () => {
+  const says = [0, 17, 21, 70, 71, 80, 81, 91, 100, 101, 200, 201, 1000, 1999, 2026, 80000].map(numberInWords);
+  expect(says).toEqual([
+    'zéro', 'dix sept', 'vingt et un', 'soixante dix', 'soixante et onze', 'quatre vingts', 'quatre vingt un',
+    'quatre vingt onze', 'cent', 'cent un', 'deux cents', 'deux cent un', 'mille', 'mille neuf cent quatre vingt dix neuf',
+    'deux mille vingt six', 'quatre vingt mille',
+  ]);
 });
