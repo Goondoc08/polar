@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { ExerciseRunner } from '../components/ExerciseRunner';
 import { useFrenchVoice } from '../hooks/useFrenchVoice';
 import { makeCard } from '../test/factories';
-import { hasFrenchVoice, isSpeechAvailable, whenVoicesReady } from './speak';
+import { hasFrenchVoice, isSpeechAvailable, resetVoiceWait, VOICES_LATE_MS, whenVoicesReady } from './speak';
 
 interface FakeVoice {
   name: string;
@@ -28,15 +28,23 @@ function installSynth(initial: FakeVoice[]) {
       listeners.forEach((cb) => cb());
     },
     listenerCount: () => listeners.size,
+    speak: synth.speak,
   };
 }
 
 const EN = { name: 'Samantha', lang: 'en-US' };
 const FR = { name: 'Thomas', lang: 'fr-FR' };
 
+beforeEach(() => {
+  vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(t: string) { this.text = t; } });
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   // @ts-expect-error removing the stand-in
   delete window.speechSynthesis;
+  resetVoiceWait();
+  vi.useRealTimers();
 });
 
 describe('hasFrenchVoice', () => {
@@ -74,6 +82,12 @@ describe('whenVoicesReady', () => {
     expect(s.listenerCount()).toBe(0);
   });
 
+  it('resolves false at once when the list has loaded without French', async () => {
+    const s = installSynth([EN]);
+    await expect(whenVoicesReady(5000)).resolves.toBe(false);
+    expect(s.listenerCount()).toBe(0);
+  });
+
   it('resolves false at once with no speech synthesis', async () => {
     await expect(whenVoicesReady()).resolves.toBe(false);
   });
@@ -107,12 +121,26 @@ describe('dictation card against real voice detection', () => {
     expect(screen.queryByRole('button', { name: 'Play the sentence' })).not.toBeInTheDocument();
   });
 
-  it('shows the play button with a French voice, and swaps in when the voice loads late', () => {
+  it('keeps the sentence hidden while the voice loads late, then plays it once', () => {
     const s = installSynth([]);
     runner();
-    expect(screen.queryByRole('button', { name: 'Play the sentence' })).not.toBeInTheDocument();
+    expect(screen.getByText('Loading the French voice…')).toBeInTheDocument();
+    expect(screen.queryByText('Je suis fatigué ce soir.')).not.toBeInTheDocument();
+    expect(s.speak).not.toHaveBeenCalled();
     act(() => s.setVoices([FR]));
+    expect(s.speak).toHaveBeenCalledTimes(1);
+    act(() => s.setVoices([FR, EN]));
+    expect(s.speak).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Play the sentence' })).toBeInTheDocument();
     expect(screen.queryByText('Je suis fatigué ce soir.')).not.toBeInTheDocument();
+  });
+
+  it('shows the sentence as text once the voices have had their time and none is French', () => {
+    vi.useFakeTimers();
+    installSynth([]);
+    runner();
+    expect(screen.queryByText('Je suis fatigué ce soir.')).not.toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(VOICES_LATE_MS + 50));
+    expect(screen.getByText('Je suis fatigué ce soir.')).toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ vi.mock('../audio/speak', () => ({
   stopSpeaking: speech.stopSpeaking,
   listFrenchVoices: () => [],
   onVoicesChanged: () => () => {},
+  voiceWaitLeft: () => 0,
 }));
 
 /** The stylesheet text. The test setup turns CSS off, so it is read from disk (no node types here). */

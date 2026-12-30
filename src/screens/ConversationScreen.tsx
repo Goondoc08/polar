@@ -173,10 +173,23 @@ export function ConversationScreen() {
   }, [guarded]);
 
   // The newest message scrolls into view.
+  // A partner line is shown from its first word, even when only part of it fits above the keyboard.
+  const showNewest = useCallback(() => {
+    const el = transcriptRef.current;
+    if (!el) return;
+    const last = el.lastElementChild as HTMLElement | null;
+    const fromTop = last?.classList.contains('cv__msg--partner') ? last.offsetTop - el.offsetTop : el.scrollHeight;
+    el.scrollTop = Math.min(fromTop, el.scrollHeight);
+  }, []);
+  useEffect(showNewest, [showNewest, messages.length, waiting, replyProblem, finishProblem, closed, node]);
+  // The keyboard opening or closing changes how much fits.
   useEffect(() => {
     const el = transcriptRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, waiting, replyProblem, finishProblem, closed]);
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(showNewest);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [showNewest, node]);
 
   // Put the caret back after an accent insert re-renders the field.
   useLayoutEffect(() => {
@@ -391,7 +404,13 @@ export function ConversationScreen() {
                   }
                 }}
               />
-              <button type="button" className="btn btn--primary cv__send" disabled={!typing || !draft.trim()} onClick={send}>
+              <button
+                type="button"
+                className="btn btn--primary cv__send"
+                disabled={!typing || !draft.trim()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={send}
+              >
                 Send
               </button>
             </div>
