@@ -109,3 +109,10 @@ Choices made where the spec was silent, each with one line of reasoning. Newest 
 - **The key field never clears a saved key.** Removing it has its own button.
 - **An import repairs a broken setting or card schedule** instead of refusing the file: refusing a backup over one row would cost everything else.
 - **Default models and prompts were left alone** at Nicholas's request; the advice is in `docs/review-2026-12-30.md`.
+
+## Releases (2026-12-31)
+
+- **A release for every published build**, Nicholas's rule for all the apps. Numbering starts at 1.0, because the app is in daily use.
+- **The build number is the publish workflow's run number**, so nothing has to be committed to raise it. Numbers can be skipped (a failed run uses one up) but never go down.
+- **The release is made after the site is live**, so a failed publish never leaves a release behind.
+- **A running publish is no longer cancelled by a newer one**; the newer one waits. Cancelling between publish and release would leave a published build unrecorded.

@@ -12,11 +12,14 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # Let a publish finish, so that no published build is left without its release.
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,7 +28,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # First two parts from package.json, last part from this workflow's run number. The run number
+      # starts over if this file is renamed, and build numbers must only go up.
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -39,3 +48,17 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  release:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/release.sh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}

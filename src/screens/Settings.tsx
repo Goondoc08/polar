@@ -10,6 +10,7 @@ import { listFrenchVoices, onVoicesChanged, speakFrench } from '../audio/speak';
 import { BackupSection } from '../components/BackupSection';
 import { ErrorState, Loading } from '../components/States';
 import { backupSecrets } from '../db/backup';
+import { appVersion } from '../version';
 import { countProgress, countText, type ProgressCounts } from '../db/progress';
 
 function clampInt(raw: string, min: number, max: number): number | null {
@@ -476,6 +477,8 @@ function SettingsForm({
           </div>
         ) : null}
       </section>
+
+      <p className="small muted">Polar {appVersion()}</p>
     </main>
   );
 }

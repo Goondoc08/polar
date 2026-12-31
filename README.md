@@ -56,12 +56,18 @@ The installed app keeps working after you unplug: the app shell is cached by the
 
 `npm run build` produces a self-contained `dist/` folder with relative paths, so it can be served from any folder on any static host (GitHub Pages, a NAS behind HTTPS, and so on). Open the URL in Chrome on the phone and install from the menu.
 
-Nothing has been deployed anywhere by this build. If you host it publicly, the app itself contains no secrets (the key is typed in on the device), but anyone with the URL can use the app with their own key.
+Polar itself is published at https://polar.halfedge.dev (see Releases). If you host it publicly, the app itself contains no secrets (the key is typed in on the device), but anyone with the URL can use the app with their own key.
 
 ### After installing
 
 - For play buttons and dictation the phone needs a French text-to-speech voice: Android Settings, Text-to-speech output, install French. Without one, Polar hides the play buttons and leaves dictation out of sessions.
 - Set up automatic backup (below), or use **Settings, Export** now and then. Clearing site data for the origin wipes everything, and for browser-installed PWAs that share an origin it wipes all of them.
+
+## Releases
+
+Every push to `main` tests, builds and publishes the site, then records it as a [GitHub release](https://github.com/Goondoc08/polar/releases) such as "Polar 1.0.5, December 31, 2026", with the commit subjects since the last release as its change list. The bottom of **Settings** shows the same number, so a phone can be compared with GitHub.
+
+The first two parts of the number come from `version` in `package.json`: raise them when something worth naming changes. The last part is the run number of `.github/workflows/deploy.yml`, so don't rename that file. A copy built anywhere else says "local build".
 
 ## Automatic backup
 
